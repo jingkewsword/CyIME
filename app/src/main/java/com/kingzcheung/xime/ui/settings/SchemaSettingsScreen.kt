@@ -7,6 +7,8 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.Row
@@ -33,6 +35,7 @@ import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -74,6 +77,9 @@ import com.kingzcheung.xime.settings.SchemaManager
 import com.kingzcheung.xime.settings.SchemaMeta
 import com.kingzcheung.xime.settings.SettingsPreferences
 import com.kingzcheung.xime.settings.InputLanguage
+import com.kingzcheung.xime.settings.InputLayout
+import com.kingzcheung.xime.settings.LayoutKind
+import com.kingzcheung.xime.settings.MigalaNineKey
 import com.kingzcheung.xime.settings.LanguagePreferences
 import com.kingzcheung.xime.settings.InputModes
 import com.kingzcheung.xime.settings.SchemaInfo
@@ -83,7 +89,7 @@ import com.kingzcheung.xime.viewmodel.SchemaSettingsViewModel
 import com.kingzcheung.xime.ui.menubar.rememberDragOrder
 import com.kingzcheung.xime.ui.menubar.dragOrderItem
 
-@OptIn(ExperimentalMaterial3Api::class)
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
 fun SchemaSettingsContent(
     onBack: () -> Unit,
@@ -309,6 +315,7 @@ fun SchemaSettingsContent(
                 if (reorderEnabledModes(context, uiState.allSchemas, enabledIds, englishEnabled, reordered)) modeOrderRevision++
             }
             val orderedEnabledIds = dragOrder.order
+            var availableLayout by rememberSaveable { mutableStateOf(AvailableSchemaLayout.ALL) }
             // 和词库、布局管理同一套：组名 + 连成一张卡片的行 + 卡片下的小字说明（不再用红字）。
             LazyColumn(
                 state = dragOrder.list,
@@ -384,10 +391,24 @@ fun SchemaSettingsContent(
                     Spacer(modifier = Modifier.height(8.dp))
                 }
 
-                // 关着的方案一个列表全部列出（用户 11-23：分「常用」和「其他已安装方案」两组多余）。
-                // 原来名单里的（双拼、五笔、仓颉、注音、笔画等）排在前面，其余接在后面。
-                val disabledAll = visibleSchemas.filter { it.schemaId !in uiState.enabledSchemas }.sortedBy { rankOf(it.schemaId) }
-                    .sortedBy { it.schemaId !in com.kingzcheung.xime.settings.CyimeInputDefaults.listedWhenOff }
+                // 只筛选待启用的方案，不改变已启用方案的拖动顺序或当前输入组合。
+                item(key = "available-schema-layout") {
+                    SettingsGroupTitle("可添加的输入方案")
+                    FlowRow(
+                        modifier = Modifier.fillMaxWidth().testTag("schema-layout-filter"),
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    ) {
+                        AvailableSchemaLayout.entries.forEach { layout ->
+                            FilterChip(
+                                selected = layout == availableLayout,
+                                onClick = { availableLayout = layout },
+                                label = { Text(layout.label) },
+                                modifier = Modifier.testTag("schema-layout-filter:${layout.name}"),
+                            )
+                        }
+                    }
+                }
+                val disabledAll = availableSchemas(visibleSchemas, enabledIds, availableLayout, ::rankOf)
 
                 // 关掉一个方案的那一帧，上面拖动排序的列表还没更新，同一个 id 会在两段里各出现一次；关着的行加前缀，key 不撞（11-03 关自然码崩溃）。
                 itemsIndexed(disabledAll, key = { _, schema -> "off:${schema.schemaId}" }) { row, schema ->
@@ -407,7 +428,7 @@ fun SchemaSettingsContent(
                 if (disabledAll.isEmpty()) {
                     item {
                         Text(
-                            text = "没有其他可用方案",
+                            text = if (availableLayout == AvailableSchemaLayout.ALL) "没有其他可用方案" else "此布局没有可添加的方案",
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                             modifier = Modifier.padding(horizontal = 8.dp)
@@ -469,6 +490,38 @@ internal fun orderedInstalledModeIds(context: Context, schemas: List<SchemaMeta>
     InputModes.ordered(context, schemas.map { schema ->
         schema.toSchemaInfo()
     }).map { it.schemaId }
+
+internal enum class AvailableSchemaLayout(val label: String) {
+    ALL("全部"), KEYPAD("九键 / 十键"), QWERTY("26键"), OTHER("其他");
+
+    fun matches(layout: InputLayout): Boolean = when (this) {
+        ALL -> true
+        KEYPAD -> layout.kind == LayoutKind.T9
+        QWERTY -> layout.id == InputLayout.QWERTY.id
+        OTHER -> !KEYPAD.matches(layout) && !QWERTY.matches(layout)
+    }
+}
+
+// 提高本地衍生版的米旮旯方案在添加列表里的优先级，不写入用户的方案顺序。
+internal fun availableSchemas(
+    schemas: List<SchemaMeta>,
+    enabledIds: Set<String>,
+    layout: AvailableSchemaLayout,
+    languageRank: (String) -> Int,
+): List<SchemaMeta> = schemas
+    .filter { schema -> schema.schemaId !in enabledIds && (layout == AvailableSchemaLayout.ALL ||
+        layout.matches(schema.toSchemaInfo().profile.layout)) }
+    .sortedWith(compareBy<SchemaMeta>(
+        {
+            when (it.schemaId) {
+                MigalaNineKey.ID -> 0
+                MigalaNineKey.TEN_ID -> 1
+                else -> 2
+            }
+        },
+        { it.schemaId !in com.kingzcheung.xime.settings.CyimeInputDefaults.listedWhenOff },
+        { languageRank(it.schemaId) },
+    ))
 
 /** Keep inactive modes in their saved slots while reordering the visible cards. */
 internal fun reorderEnabledModes(context: Context, schemas: List<SchemaMeta>, enabledIds: Set<String>,
