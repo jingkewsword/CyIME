@@ -739,7 +739,7 @@ private fun T9KeyboardContent(
                 val spaceUpZero = LocalKeyboardInputPreferences.current.t9SpaceSwipeUpZero
                 val typing by remember(candidateState) {
                     androidx.compose.runtime.derivedStateOf {
-                        candidateState.value.let { it.isComposing || it.inputText.isNotEmpty() || it.preeditText.isNotEmpty() }
+                        candidateState.value.hasT9Composition()
                     }
                 }
                 val spaceTap = callbacks.t9.onMigalaSpaceTap
@@ -759,7 +759,7 @@ private fun T9KeyboardContent(
                     cornerLabel = if (spaceUpZero) "0" else null,
                     // 方向和数字键的上角标一样（11-25 他）：底排跟「底排标点固定上滑」，开着就上滑；关着跟「反转上下滑方向」，
                     // 没反转时上角标是下拉出来的。
-                    swipeDownward = LocalKeyboardInputPreferences.current.let { !it.bottomPunctuationSwipeUp && !it.reverseSymbolSwipe },
+                    swipeDownward = LocalKeyboardInputPreferences.current.t9SpaceZeroSwipesDown,
                     onKeyPress = onKeyPress, onKeyPressDown = onKeyPressDown,
                     onVoiceModeChange = callbacks.onVoiceModeChange,
                     backgroundColor = keyBackgroundColor, textColor = keyTextColor,
@@ -885,6 +885,9 @@ private fun T9MigalaZeroKey(
     modifier = modifier.testTag("migala-spelling-zero"),
 )
 
+private fun CandidateState.hasT9Composition(): Boolean =
+    isComposing || inputText.isNotEmpty() || preeditText.isNotEmpty()
+
 /** 九键右边一列：删除、重输、0 键（下一项）、回车。从 [T9KeyboardContent] 拆出来，行为不变。 */
 @Composable
 private fun T9ActionColumn(
@@ -970,7 +973,7 @@ private fun T9ActionColumn(
         // 长按“下一项”= 按住 Shift：按住期间候选中英对调，松手就恢复（用户 10-30：松手不恢复就再也变不回去）；
         // 长按那次松手不切下一项。
         var glossHoldUsed by remember { mutableStateOf(false) }
-        // 「九键去掉 0 键」开着时没有 0 键（用户 11-15，默认关）：下一项、长按换中英、拖到候选都没有，0 在大回车上滑。
+        // 布局只决定是否显示「0 / 下一项」和回车的高度。
         val mergeZero = LocalKeyboardInputPreferences.current.t9MergeZeroIntoEnter
         androidx.compose.runtime.LaunchedEffect(nextCandidate, mergeZero) {
             if (!nextCandidate || mergeZero) com.kingzcheung.xime.gloss.CandidateGlossary.t9NextHeld.value = false
@@ -1035,14 +1038,15 @@ private fun T9ActionColumn(
                 enterBounds = dragSpace.bounds(it)
                 ctrlTargets.putEnter(enterTargetId, enterBounds)
             }
-        if (mergeZero) T9MergedEnterKey(
+        val typing by remember(candidateState) {
+            androidx.compose.runtime.derivedStateOf { candidateState.value.hasT9Composition() }
+        }
+        val enterZero = LocalKeyboardInputPreferences.current.t9EnterZeroActive && !nextCandidate && !typing
+        if (mergeZero || enterZero) T9MergedEnterKey(
             text = enterText, onClick = onEnter,
             onLongClick = onEnterHold,
-            // 没在选候选时（原来 0 键点一下打 0 的时候）往角标方向滑打 0，方向和 1~9 的数字一样；
-            // 关了「上下滑输入符号」就不接（同其他数字角标），0 只在数字键盘里有。
-            onZero = if (!nextCandidate && LocalKeyboardInputPreferences.current.cornerSymbolInput) ({ commitDirect("0") }) else null,
-            // 打不出 0 时回车上也不画 0（用户 11-16：功能关了还显示角标）。
-            showZeroHint = zeroHintShown && LocalKeyboardInputPreferences.current.cornerSymbolInput,
+            onZero = if (enterZero) ({ commitDirect("0") }) else null,
+            showZeroHint = zeroHintShown && enterZero,
             backgroundColor = specialKeyBackgroundColor, textColor = specialKeyTextColor,
             modifier = enterModifier,
             onPress = { onKeyPressDown?.invoke("enter") },
@@ -1064,7 +1068,7 @@ private fun T9ActionColumn(
 }
 
 /**
- * 「九键去掉 0 键」时占两格高的回车（用户 11-15）：点一下照旧是回车（含 Ctrl+回车），颜色、图标同普通回车；
+ * 九键滑动回车或笔画大回车：点一下照旧是回车（含 Ctrl+回车），颜色、图标同普通回车；
  * [onZero] 不为空时往角标方向滑一下打 0，键上角标处写一个小「0」。
  */
 @Composable

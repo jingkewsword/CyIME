@@ -211,24 +211,24 @@ internal fun LayoutInputSettingsContent(category: LayoutInputCategory, onBack: (
                             }, costItem = com.kingzcheung.xime.settings.PerformanceCosts.Item.MIXED_INPUT)
                     })
                     SettingsSection(title = "九键按键", content = {
-                        // 用户 11-15：很多人要去掉 0 键换大回车。默认关，原来的排法不变；说明照开关和角标设置写实际能做什么。
-                        // 12-07：原来九键、笔画各一个同名开关（笔画那个 11-17 照九键加的），两种键盘用的是同一个 0 键位置，
-                        // 合成一个，九键和笔画一起生效（各种布局默认都有，不一个一个加）。存的仍是两个值，键盘读法不变。
+                        // 九键与笔画共用布局选项；笔画保留原来的大回车手势。
                         SettingsToggleItem(Icons.AutoMirrored.TwoTone.KeyboardReturn, "去掉 0 键，回车加高",
-                            "九键和笔画都生效。" + t9MergeZeroSubtitle(settings.cornerSymbolInput, settings.reverseSymbolSwipe),
+                            "九键和笔画隐藏「0 / 下一项」键。数字键盘仍可输入 0。",
                             checked = settings.t9MergeZeroIntoEnter || settings.strokeMergeZeroIntoEnter, onCheckedChange = {
                                 settings = settings.copy(t9MergeZeroIntoEnter = it, strokeMergeZeroIntoEnter = it); settings.save(context)
                             })
                         HorizontalDivider()
-                        // 别人提、他要进 1.15.105（11-22），默认关。和「上滑取消」互锁：都用空格往上滑（见 InputGestureLocks）。
+                        SettingsToggleItem(Icons.AutoMirrored.TwoTone.KeyboardReturn, "回车滑动输入 0",
+                            t9EnterZeroSubtitle(settings.cornerSymbolInput, settings.reverseSymbolSwipe),
+                            checked = settings.t9EnterSwipeZero, onCheckedChange = {
+                                settings = settings.copy(t9EnterSwipeZero = it); settings.save(context)
+                            })
+                        HorizontalDivider()
                         SettingsToggleItem(Icons.TwoTone.SpaceBar, "空格上滑输入 0",
-                            t9SpaceUpZeroSubtitle(settings.t9MergeZeroIntoEnter),
+                            t9SpaceUpZeroSubtitle(settings.t9MergeZeroIntoEnter, settings.t9SpaceZeroSwipesDown),
                             checked = settings.t9SpaceSwipeUpZero, onCheckedChange = {
                                 settings = settings.copy(t9SpaceSwipeUpZero = it); settings.save(context)
-                            },
-                            lockMessage = com.kingzcheung.xime.ui.keyboard.InputGestureLocks.lockFor(settings,
-                                com.kingzcheung.xime.ui.keyboard.InputGestureLock.Option.T9_SPACE_UP_ZERO, true)
-                                ?.takeIf { !settings.t9SpaceSwipeUpZero }?.message)
+                            })
                     })
                     // 用户 11-17 转来：笔画键盘的 0 键用的也是九键那个键，给它一个同款开关。默认关，原来的排法不变。
                     SettingsSection(title = "笔画按键", content = {
@@ -692,25 +692,21 @@ private fun QwertyStaggerSettings(
     }
 }
 
-/**
- * 「去掉 0 键，回车加高」的说明：照实写开了以后少了什么、0 去哪打。
- * 回车上打 0 和 1～9 的数字角标同一个方向（跟「反转上下滑方向」），关了「上下滑输入符号」就不接。
- */
 /** 笔画键盘「去掉 0 键，回车加高」的说明：笔画的 0 键打字时也是「下一项」（11-18），去掉后和九键一样没有。 */
 internal fun strokeMergeZeroSubtitle(cornerSymbolInput: Boolean, reverseSymbolSwipe: Boolean): String {
     val zero = if (cornerSymbolInput) "0 改在回车上${if (reverseSymbolSwipe) "上滑" else "下滑"}输入" else "0 到数字键盘里打"
     return "没有「下一项」键，$zero"
 }
 
-internal fun t9MergeZeroSubtitle(cornerSymbolInput: Boolean, reverseSymbolSwipe: Boolean): String {
-    val zero = if (cornerSymbolInput) "0 改在回车上${if (reverseSymbolSwipe) "上滑" else "下滑"}输入" else "0 到数字键盘里打"
-    return "没有「下一项」键，$zero"
-}
+internal fun t9EnterZeroSubtitle(cornerSymbolInput: Boolean, reverseSymbolSwipe: Boolean): String =
+    if (!cornerSymbolInput) "九键需开启「上下滑输入符号」才能使用。"
+    else "九键未选词时，回车${if (reverseSymbolSwipe) "上滑" else "下滑"}打 0，无需加高回车。"
 
-/** 「空格上滑输入 0」的说明：去掉了 0 键时没有右边那个键，只说空格。 */
-internal fun t9SpaceUpZeroSubtitle(mergeZero: Boolean): String =
-    if (mergeZero) "九键空格上滑打 0"
-    else "九键空格上滑打 0；0 键变成「→」，没有候选时点它移动光标"
+internal fun t9SpaceUpZeroSubtitle(mergeZero: Boolean, downward: Boolean = false): String {
+    val gesture = if (downward) "下滑" else "上滑"
+    return "九键空格${gesture}打 0，不影响按住说话时的上滑取消设置。" +
+        if (mergeZero) "" else "0 键变成「→」，没有候选时点它移动光标。"
+}
 
 /**
  * 笔画编码显示成 一丨丿丶乛（默认开，11-27 他定；关掉显示 h s p n z，11-18 贡献者偏向全用字母）。
