@@ -4,6 +4,19 @@ import org.junit.Assert.*
 import org.junit.Test
 
 class PinyinEditBufferTest {
+    @Test fun migalaSpaceUsesZeroOnlyAtAnUnfinishedCaret() {
+        val space = com.kingzcheung.xime.settings.MigalaNineKey.SPACE_ID
+        val dedicated = com.kingzcheung.xime.settings.MigalaNineKey.TEN_ID
+        fun session(code: String, caret: Int, schema: String = space) =
+            PinyinEditSession(1L, schema, code, "", "", code, caret, isT9 = true)
+        assertTrue(PinyinEditBuffer.migalaSpaceIsFinalAtCaret(session("317", 3)))
+        assertTrue(PinyinEditBuffer.migalaSpaceIsFinalAtCaret(session("31'7", 4)))
+        assertFalse(PinyinEditBuffer.migalaSpaceIsFinalAtCaret(session("3170", 4)))
+        assertFalse(PinyinEditBuffer.migalaSpaceIsFinalAtCaret(session("317", 2)))
+        assertFalse(PinyinEditBuffer.migalaSpaceIsFinalAtCaret(session("7", 1, dedicated)))
+        assertEquals("3170", PinyinEditBuffer.normalizedT9("3170", space))
+    }
+
     @Test fun migalaPreeditKeepsOnlyItsOwnExtraPhysicalKeys() {
         assertEquals("3'7", PinyinEditBuffer.normalizedT9("31'70"))
         assertEquals("31'7", PinyinEditBuffer.normalizedT9("31'70", "cyime_migala3_t9"))

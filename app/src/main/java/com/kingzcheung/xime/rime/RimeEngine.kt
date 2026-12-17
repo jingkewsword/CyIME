@@ -2088,6 +2088,19 @@ class RimeEngine {
         T9KeyResult(withDisplayPreedit(nativeGetProcessResult(processed)), before, undone)
     }
 
+    /** 在同一把锁内确认待韵并送入 0；方案已切换时丢弃旧触摸，不转成新输入框的空格。 */
+    internal fun consumeMigalaSpace(publish: (RimeProcessResult) -> Unit): Boolean {
+        val result = locked {
+            if (!isInitialized || !nativeHasSession() || nativeIsMaintaining() ||
+                nativeGetCurrentSchema() != com.kingzcheung.xime.settings.MigalaNineKey.SPACE_ID ||
+                nativeIsAsciiMode()) return true
+            if (!migalaSpaceNeedsZero(nativeT9GetLeftPanelState().orEmpty())) return false
+            processQueuedT9KeyAndGetResult('0'.code)?.state
+        }
+        if (result != null) publish(result)
+        return true
+    }
+
     /** 拂动固定字母：并入当前数字串；数字串为空时返回 null，由上层按普通字母输入处理。 */
     @androidx.annotation.WorkerThread
     internal fun fixQueuedT9Letter(letter: String): RimeProcessResult? = mutateLocked {

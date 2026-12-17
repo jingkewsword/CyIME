@@ -111,6 +111,7 @@ object InputProfiles {
         InputScheme.DOUBLE_PINYIN -> when ((profile.engineProfile as? EngineProfile.Rime)?.schemaId) {
             MigalaNineKey.ID -> MigalaNineKey.NAME
             MigalaNineKey.TEN_ID -> MigalaNineKey.TEN_NAME
+            MigalaNineKey.SPACE_ID -> MigalaNineKey.SPACE_NAME
             "double_pinyin_flypy", "double_pinyin_flypy_14jian" -> "xn'he'ul'pb"
             else -> DoublePinyinSchemes.find((profile.engineProfile as? EngineProfile.Rime)?.schemaId.orEmpty())
                 ?.preview() ?: "双拼编码"

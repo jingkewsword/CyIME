@@ -497,6 +497,21 @@ class T9InputController(
         job.invokeOnCompletion { mainHandler.post { queuedT9Keys.decrementAndGet() } }
     }
 
+    /** 与候选上屏共用这一次空格命令，不再排一次数字键，以免被后一个按键越过。 */
+    internal fun captureMigalaSpace(): suspend () -> Boolean {
+        val admission = inputAdmissionTicket()
+        val epoch = inputEpoch.get()
+        return {
+            if (admission == null || !accepts(admission, epoch)) true
+            else kotlinx.coroutines.withContext(commandValidity(admission, epoch)) {
+                rimeEngine.consumeMigalaSpace { result ->
+                    glideLine = null
+                    refreshOnBackground(result = result, admission = admission, epoch = epoch)
+                }
+            }
+        }
+    }
+
     fun onDigitPressed(digit: String, commitIdleOne: (suspend () -> Boolean)? = null) {
         if (inputAdmissionTicket() == null) return
         glideLine = null
@@ -735,6 +750,13 @@ class T9InputController(
  * 数字键/拂动字母排着没处理完（左栏快照还没跟上），都算在组数字串；否则照普通字母输入。
  */
 internal fun letterJoinsDigits(leftPanelIdle: Boolean, queuedKeys: Int): Boolean = !leftPanelIdle || queuedKeys > 0
+
+/** 第五段可能是已锁定或已消耗的旧音节，只有第七段是当前未分配的尾码。 */
+internal fun migalaSpaceNeedsZero(panel: String): Boolean {
+    val fields = panel.split(';')
+    return (fields.first() == "INPUT" || fields.first() == "SELECTION") &&
+        migalaPendingInitialKey(fields.getOrNull(6).orEmpty()) != null
+}
 
 /** A Migala syllable uses two keys; consumed or locked-left codes are not part of this tail. */
 internal fun migalaPendingInitialKey(pendingDigits: String): Char? {

@@ -39,6 +39,19 @@ class MigalaNineKeyTest {
         assertFalse("migala_zero" in DoublePinyinScheme.FLYPY.migalaT9Schema())
     }
 
+    @Test fun spaceAndDedicatedZeroHaveSeparateProfilesButTheSameSpellingTable() {
+        val space = DoublePinyinScheme.FLYPY.migalaT9Schema(spaceZero = true)
+        val key = DoublePinyinScheme.FLYPY.migalaT9Schema(tenKey = true)
+        assertTrue(MigalaNineKey.isMigala(MigalaNineKey.SPACE_ID))
+        assertTrue(DoublePinyinSchemes.isT9(MigalaNineKey.SPACE_ID))
+        assertEquals(InputLayout.T9, InputProfiles.builtin(MigalaNineKey.SPACE_ID).layout)
+        assertEquals(space.lineSequence().filter { "derive/" in it }.toList(),
+            key.lineSequence().filter { "derive/" in it }.toList())
+        assertTrue("migala_zero: true" in space)
+        assertTrue("schema_id: ${MigalaNineKey.SPACE_ID}" in space)
+        assertFalse(MigalaNineKey.usesZero(MigalaNineKey.ID))
+    }
+
     @Test fun generatedSchemaDoesNotModifyExistingSchemes() {
         val migala = DoublePinyinScheme.FLYPY.migalaT9Schema()
         assertTrue("  migala_digits: true" in migala)

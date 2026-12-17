@@ -70,9 +70,16 @@ internal fun mapCodeOffset(from: String, to: String, offset: Int): Int {
 }
 
 internal object PinyinEditBuffer {
+    fun migalaSpaceIsFinalAtCaret(session: PinyinEditSession): Boolean =
+        session.isT9 && session.schemaId == com.kingzcheung.xime.settings.MigalaNineKey.SPACE_ID &&
+            migalaPendingInitialKey(
+                session.text.take(session.caret.coerceIn(0, session.text.length)).substringAfterLast('\'')
+                    .filterNot(Char::isWhitespace)
+            ) != null
+
     fun isT9Digit(c: Char, schemaId: String?): Boolean = c in '2'..'9' ||
         (c == '1' && com.kingzcheung.xime.settings.MigalaNineKey.isMigala(schemaId)) ||
-        (c == '0' && schemaId == com.kingzcheung.xime.settings.MigalaNineKey.TEN_ID)
+        (c == '0' && com.kingzcheung.xime.settings.MigalaNineKey.usesZero(schemaId))
 
     fun supports(schema: String): Boolean =
         com.kingzcheung.xime.settings.InputProfiles.describe(schema).capabilities.editableCode

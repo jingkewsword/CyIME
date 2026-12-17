@@ -1,12 +1,15 @@
 package com.kingzcheung.xime.settings
 
-/** Migala3 nine-key mapping: U is on 8; the space key keeps its original behavior. */
+/** Migala3 schemes: the nine-key map uses 8; both zero-code variants share a map using 0. */
 internal object MigalaNineKey {
     const val ID = "cyime_migala3_t9"
     const val NAME = "米旮旯三·九键"
     const val TEN_ID = "cyime_migala3_t10"
-    const val TEN_NAME = "米旮旯三·十键（含 0）"
-    fun isMigala(id: String?) = id == ID || id == TEN_ID
+    const val TEN_NAME = "米旮旯三·独立 0 键"
+    const val SPACE_ID = "cyime_migala3_space0"
+    const val SPACE_NAME = "米旮旯三·空格兼 0"
+    fun usesZero(id: String?) = id == TEN_ID || id == SPACE_ID
+    fun isMigala(id: String?) = id == ID || usesZero(id)
     private val zeroFinals = setOf("u", "v", "ei")
     private fun groups(vararg values: String) = values.flatMapIndexed { i, group ->
         group.split(" ").filter(String::isNotEmpty).map { it to ('1' + i) }

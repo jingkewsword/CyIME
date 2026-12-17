@@ -37,7 +37,7 @@ internal fun rememberNineKeyFuzzyReadings(schema: String, profile: InputProfile)
         onDispose { prefs.unregisterOnSharedPreferenceChangeListener(listener) }
     }
     val migala = com.kingzcheung.xime.settings.MigalaNineKey.isMigala(schema)
-    val tenKey = schema == com.kingzcheung.xime.settings.MigalaNineKey.TEN_ID
+    val tenKey = com.kingzcheung.xime.settings.MigalaNineKey.usesZero(schema)
     val scheme = if (!migala && profile.scheme == InputScheme.DOUBLE_PINYIN) DoublePinyinSchemes.find(schema) ?: return null else null
     return key(schema, scheme, revision) {
         produceState<NineKeyFuzzyReadings?>(null) {

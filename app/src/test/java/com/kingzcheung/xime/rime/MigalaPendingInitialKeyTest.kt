@@ -6,6 +6,24 @@ import org.junit.Test
 
 class MigalaPendingInitialKeyTest {
     @Test
+    fun spaceOnlySuppliesTheMissingFinalOnce() {
+        assertEquals(true, migalaSpaceNeedsZero("INPUT;;0;;7;0;7"))
+        assertEquals(false, migalaSpaceNeedsZero("INPUT;;0;;70;0;70"))
+        assertEquals(true, migalaSpaceNeedsZero("INPUT;;0;;705;0;705"))
+        assertEquals(false, migalaSpaceNeedsZero("INPUT;;0;;7050;0;7050"))
+        assertEquals(true, migalaSpaceNeedsZero("INPUT;;0;;2;0;2"))
+    }
+
+    @Test
+    fun spaceIgnoresDisplayedHistoryAndUsesOnlyThePendingTail() {
+        assertEquals(false, migalaSpaceNeedsZero("SELECTION;s;1;7;7;1;"))
+        assertEquals(true, migalaSpaceNeedsZero("SELECTION;su;2;70;70;1;5"))
+        assertEquals(false, migalaSpaceNeedsZero("IDLE;;0;;7;0;7"))
+        assertEquals(false, migalaSpaceNeedsZero("INPUT;;0;;7;0"))
+        assertEquals(false, migalaSpaceNeedsZero("INPUT;;0;;1;0;1"))
+    }
+
+    @Test
     fun unfinishedDigitUsesTheNextSyllableNotTheFirstOne() {
         assertEquals('3', migalaPendingInitialKey("3"))
         assertNull(migalaPendingInitialKey("31"))

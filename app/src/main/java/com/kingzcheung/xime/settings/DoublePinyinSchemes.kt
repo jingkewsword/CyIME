@@ -367,6 +367,7 @@ object DoublePinyinSchemes {
         val layouts = mergedLayouts(context)
         writeIfChanged(File(rimeDir, MigalaNineKey.ID + ".schema.yaml"), DoublePinyinScheme.FLYPY.migalaT9Schema())
         writeIfChanged(File(rimeDir, MigalaNineKey.TEN_ID + ".schema.yaml"), DoublePinyinScheme.FLYPY.migalaT9Schema(tenKey = true))
+        writeIfChanged(File(rimeDir, MigalaNineKey.SPACE_ID + ".schema.yaml"), DoublePinyinScheme.FLYPY.migalaT9Schema(spaceZero = true))
         // 只有本机双拼依赖小鹤模板，导入方案引用自己的原文件。
         if (File(rimeDir, "$BASE.schema.yaml").isFile) {
             for (scheme in DoublePinyinScheme.ALL_BUILTINS + runCatching { load(context) }.getOrDefault(emptyList())) {

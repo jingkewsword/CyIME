@@ -566,9 +566,10 @@ private fun T9KeyboardContent(
         com.kingzcheung.xime.settings.EngineProfile.Rime)?.schemaId
     val migala = com.kingzcheung.xime.settings.MigalaNineKey.isMigala(schemaId) && !uiState.isAsciiMode
     val migalaTen = migala && schemaId == com.kingzcheung.xime.settings.MigalaNineKey.TEN_ID
+    val migalaZeroCode = migala && com.kingzcheung.xime.settings.MigalaNineKey.usesZero(schemaId)
     val migalaInitial = if (migala) controller.migalaInitialKey else null
     fun migalaHint(key: Char): String? = if (!migala || !t9Prefs.doublePinyinKeyHints) null
-        else migalaInitial?.let { com.kingzcheung.xime.settings.MigalaNineKey.finalHint(it, key, migalaTen) }
+        else migalaInitial?.let { com.kingzcheung.xime.settings.MigalaNineKey.finalHint(it, key, migalaZeroCode) }
             ?: com.kingzcheung.xime.settings.MigalaNineKey.initialHint(key)
     val upperLetters = letterLabelsUppercase(LocalKeyboardInputPreferences.current, uiState.isAsciiMode, uiState.inputProfile)
     val density = LocalDensity.current
@@ -741,8 +742,17 @@ private fun T9KeyboardContent(
                         candidateState.value.let { it.isComposing || it.inputText.isNotEmpty() || it.preeditText.isNotEmpty() }
                     }
                 }
+                val spaceTap = callbacks.t9.onMigalaSpaceTap
                 T9SpaceKey(
-                    schemaName = "拼音", isSttEnabled = uiState.isSttEnabled,
+                    onShortTap = if (migala && schemaId == com.kingzcheung.xime.settings.MigalaNineKey.SPACE_ID &&
+                        spaceTap != null) ({
+                        if (callbacks.onPreeditKeyInput?.invoke("migala_space") != true)
+                            spaceTap(controller.captureMigalaSpace())
+                    }) else null,
+                    schemaName = if (migala && schemaId == com.kingzcheung.xime.settings.MigalaNineKey.SPACE_ID)
+                        migalaHint('0')?.takeIf(String::isNotBlank)?.let { "0 · " + it.replace('v', 'ü') } ?: "拼音"
+                        else "拼音",
+                    isSttEnabled = uiState.isSttEnabled,
                     voiceSticky = uiState.voiceSticky,
                     onSwipeUp = if (spaceUpZero && !typing) ({ commitDirect("0") }) else null,
                     // 开着就一直写 0 角标（打字时上滑不接，角标照旧在，和别的键角标一样不随状态闪）。
@@ -1521,6 +1531,7 @@ internal fun ResetKey(
 /** T9 空格键 */
 @Composable
 private fun T9SpaceKey(
+    onShortTap: (() -> Unit)?,
     schemaName: String,
     isSttEnabled: Boolean,
     voiceSticky: Boolean = false,
@@ -1538,7 +1549,7 @@ private fun T9SpaceKey(
     swipeDownward: Boolean = false,
 ) {
 
-    SpaceKeyButton(onClick = { onKeyPress("space") }, backgroundColor = backgroundColor,
+    SpaceKeyButton(onClick = { onKeyPress("space") }, onShortTap = onShortTap, backgroundColor = backgroundColor,
         textColor = textColor, schemaName = schemaName, modifier = modifier,
         onPress = { onKeyPressDown?.invoke("space") }, voiceSticky = voiceSticky,
         isSttEnabled = isSttEnabled, onVoiceModeChange = onVoiceModeChange,

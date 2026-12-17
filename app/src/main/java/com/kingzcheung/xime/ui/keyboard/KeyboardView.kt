@@ -1118,7 +1118,8 @@ fun KeyboardView(
             }
             callbacks.onExitPreeditEditor = if (sentenceEdit == null && (preeditEditSession != null || preeditOpening))
                 ({ exitPreeditEditor() }) else null
-            callbacks.onPreeditKeyInput = if (sentenceEdit != null) ({ key ->
+            callbacks.onPreeditKeyInput = if (sentenceEdit != null) ({ pressed ->
+                val key = if (pressed == "migala_space") "space" else pressed
                 val owner = sentenceEdit
                 val typed = sentenceEditKey(key,
                     state.inputProfile.layout == com.kingzcheung.xime.settings.InputLayout.MERGED14 && !state.isAsciiMode)
@@ -1184,13 +1185,22 @@ fun KeyboardView(
                 val t9 = preeditEditSession?.isT9 == true
                 // 笔画键盘：分词键插分词号，通配键插 *，和笔画一样插在光标处（11-22）。
                 val strokeCode = !t9 && state.inputProfile.capabilities.editableStrokeCode
-                if (key.startsWith("preedit_cursor:")) {
+                if (key == "migala_space") {
+                    val session = preeditFrame ?: preeditEditSession
+                    if (session != null && com.kingzcheung.xime.rime.PinyinEditBuffer.migalaSpaceIsFinalAtCaret(session)) {
+                        editPreedit(key = "0")
+                    } else {
+                        closePreeditEditor()
+                        callbacks.onKeyPress("space", false)
+                    }
+                    true
+                } else if (key.startsWith("preedit_cursor:")) {
                     editPreedit(key = key); true
                 } else if (strokeCode && (key == "word_separator" || key == "*")) {
                     editPreedit(key = if (key == "*") "*" else "'"); true
                 } else if (key == "delete" || key == "'" || key.length == 1 &&
                     (key[0].lowercaseChar() in 'a'..'z' || t9 && (key[0] in '1'..'9' ||
-                        key == "0" && state.currentSchemaId == com.kingzcheung.xime.settings.MigalaNineKey.TEN_ID)) ||
+                        key == "0" && com.kingzcheung.xime.settings.MigalaNineKey.usesZero(state.currentSchemaId))) ||
                     // 14 键的合并键（qw）：挪过光标后接着点，插在光标处（11-13：原来关掉编辑，插到哪、显示什么都乱）。
                     com.kingzcheung.xime.rime.MergedLetterInput.isGroup(key,
                         state.inputProfile.layout == com.kingzcheung.xime.settings.InputLayout.MERGED14 && !state.isAsciiMode)) {

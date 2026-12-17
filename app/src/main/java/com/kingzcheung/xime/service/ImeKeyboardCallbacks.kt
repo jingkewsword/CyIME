@@ -441,6 +441,10 @@ internal fun rememberImeKeyboardCallbacks(
                 },
             ),
             t9 = T9Callbacks(
+                onMigalaSpaceTap = { consumeFinal ->
+                    com.kingzcheung.xime.stats.TouchStats.keyEmit("space")
+                    service.keyRouter.handleKeyPress("space", false, migalaSpace = consumeFinal)
+                },
                 t9LeftContext = {
                     if (service.candidateState.value.inputText.isNotEmpty() || service.t9PartialSegments.isNotEmpty() ||
                         service.isSecretEditor()) null
