@@ -123,6 +123,8 @@ object DefaultModelInstaller {
             }
             return
         }
+        // Bundled models above are unpacked locally; never queue remote defaults in offline builds.
+        if (com.kingzcheung.xime.BuildConfig.BUILD_TYPE == "offline") { waiting.value = 0L; return }
         if (observingNetwork.compareAndSet(false, true)) {
             runCatching { app.getSystemService(ConnectivityManager::class.java)
                 .registerDefaultNetworkCallback(object : ConnectivityManager.NetworkCallback() {
