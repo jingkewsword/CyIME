@@ -191,7 +191,7 @@ android {
             // :plugin-core 等 library 模块只有 debug/release，offline 变体回落到 release。
             matchingFallbacks += listOf("release")
             applicationIdSuffix = ".jksword.offline"
-            versionNameSuffix = "-jksword.2"
+            versionNameSuffix = "-jksword.3"
         }
     }
     compileOptions {
@@ -232,6 +232,12 @@ android {
     // 九键长句重排已停用（t9_pinyin.schema.yaml），两种包都不再带这个模型；源文件只留给电脑回放对照。
     // Keep vocabulary and licenses; both editions offer the large grammar separately.
     androidResources.ignoreAssetsPatterns.add("t9_sentence.onnx")
+    // Same-signed update for an already initialized offline install. Do not ship or
+    // overwrite the user's installed candidate model when only the application changes.
+    if (providers.gradleProperty("jkswordUpdateOnly").orNull == "true") {
+        require(providers.gradleProperty("bundleModels").orNull != "true")
+        androidResources.ignoreAssetsPatterns.addAll(listOf("t9_ngram.lm", "t9_rerank.onnx", "t9_rerank.vocab"))
+    }
     // 拍照识别模型（约 21 MB）：轻量版用到时再下载（模型目录 ocr-ppocr-v5，国内魔搭、海外 GitHub）；
     // 带模型的完整版、老人包、朋友包照旧内置，不联网也能识别。
     if (providers.gradleProperty("bundleModels").orNull != "true")
@@ -315,7 +321,7 @@ android.applicationVariants.all {
 androidComponents {
     onVariants { variant ->
         if (variant.buildType == "offline") {
-            variant.outputs.forEach { it.versionCode.set(20261616) }
+            variant.outputs.forEach { it.versionCode.set(20261617) }
             return@onVariants
         }
         val vc = project.findProperty("versionCode")?.toString()?.toIntOrNull()
