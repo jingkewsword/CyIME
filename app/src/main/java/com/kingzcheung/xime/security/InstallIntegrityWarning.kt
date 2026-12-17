@@ -59,7 +59,7 @@ fun InstallIntegrityWarning() {
         text = {
             Column {
                 Text(if (isJkswordOffline) {
-                    "JKSwordIME 是基于 Cyletix/CyIME 的非官方离线修改版，不使用 Cyletix 的官方签名。请核对你安装的 APK 的来源和签名证书。"
+                    "这是 jingkewsword 基于 Cyletix/CyIME 制作的个人离线修改版，不是 Cyletix 发布或签名的原版。两者的包名和签名不同，可以同时安装。请核对 APK 的来源和签名证书。"
                 } else {
                     "当前安装包未经官方签名，可能已被修改。输入法可读取输入内容，请卸载此版本并从官方下载页重新安装 CyIME。"
                 })
