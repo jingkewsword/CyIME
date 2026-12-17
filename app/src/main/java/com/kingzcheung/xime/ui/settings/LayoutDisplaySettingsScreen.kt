@@ -1022,7 +1022,7 @@ internal fun KeyboardAppearanceSettings() {
                                 fontWeight = FontWeight.Medium
                             )
                             Text(
-                                text = "用双拼时，按键上显示声母和韵母",
+                                text = "按键上显示声母和韵母；米旮旯三会随输入阶段切换提示",
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )

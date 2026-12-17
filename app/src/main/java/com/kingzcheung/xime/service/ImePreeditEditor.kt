@@ -1,5 +1,6 @@
 package com.kingzcheung.xime.service
 
+import com.kingzcheung.xime.settings.MigalaNineKey
 import com.kingzcheung.xime.rime.PinyinEditBuffer
 import com.kingzcheung.xime.rime.editOffset
 import com.kingzcheung.xime.rime.PinyinEditSession
@@ -36,9 +37,11 @@ internal class ImePreeditEditor(private val service: XimeInputMethodService) {
             val semicolon = !t9 && PinyinEditBuffer.keepsSemicolon(state.currentSchemaId)
             // 笔画编码里的通配符 * 是编码，留着（打开编辑条不能把它删掉）。
             val wildcard = !t9 && PinyinEditBuffer.isStrokeCode(state.currentSchemaId)
-            val normalized = PinyinEditBuffer.normalized(rawText, PinyinEditBuffer.keepsCase(state.currentSchemaId), semicolon, wildcard)
+            val migala = t9 && MigalaNineKey.isMigala(state.currentSchemaId)
+            val normalized = if (migala) PinyinEditBuffer.normalizedT9(rawText, state.currentSchemaId)
+                else PinyinEditBuffer.normalized(rawText, PinyinEditBuffer.keepsCase(state.currentSchemaId), semicolon, wildcard)
             val unsupportedCode = rawText.any { it !in 'a'..'z' && it !in 'A'..'Z' && it != '\'' && !it.isWhitespace() && it != 'ü' &&
-                !(semicolon && it == ';') && !(wildcard && it == '*') }
+                !(migala && PinyinEditBuffer.isT9Digit(it, state.currentSchemaId)) && !(semicolon && it == ';') && !(wildcard && it == '*') }
             val prefix = if (t9) service.t9PartialSegments.joinToString("") { it.text }
                 else snapshot.getOrNull(3).orEmpty()
             val shownReading = snapshot.getOrNull(4).orEmpty().removePrefix(prefix).trim()
@@ -92,7 +95,7 @@ internal class ImePreeditEditor(private val service: XimeInputMethodService) {
             // at the end: rebuild the editable code as plain keys, never a fixed letter.
             // Backspace likewise removes the key before the caret, as it does at the end.
             val t9Key = session.isT9 && replacement == null && selection == null &&
-                (key?.length == 1 && key[0] in '2'..'9' || key == "delete" && text.take(caret).any { it != '\'' })
+                (key?.length == 1 && PinyinEditBuffer.isT9Digit(key[0], session.schemaId) || key == "delete" && text.take(caret).any { it != '\'' })
             if (letters == null || replacement != null || selection != null) multiTap.reset()
             if (t9Key) {
                 val edited = com.kingzcheung.xime.rime.editT9Keys(text, caret, key)
@@ -103,7 +106,7 @@ internal class ImePreeditEditor(private val service: XimeInputMethodService) {
                 keys = keys?.let { it.take(edited.second - 1) + edited.first[edited.second - 1] + it.drop(caret) }
                 text = edited.first; caret = edited.second
             } else if (replacement != null) {
-                text = if (session.isT9) PinyinEditBuffer.normalizedT9(replacement)
+                text = if (session.isT9) PinyinEditBuffer.normalizedT9(replacement, session.schemaId)
                     else PinyinEditBuffer.normalized(replacement, PinyinEditBuffer.keepsCase(session.schemaId),
                         PinyinEditBuffer.keepsSemicolon(session.schemaId), PinyinEditBuffer.isStrokeCode(session.schemaId))
                 keys = keys?.let { text }
@@ -254,6 +257,11 @@ internal class ImePreeditEditor(private val service: XimeInputMethodService) {
      */
     private fun t9EditReading(schemaId: String, keys: String, reading: String): String {
         if (!com.kingzcheung.xime.settings.DoublePinyinSchemes.isT9(schemaId)) return reading.replace(" ", "")
+        // Migala keys are physical digits, not the T9 letter groups of the displayed reading.
+        // Keep explicit separators; automatic spaces are not editable keys.
+        if (MigalaNineKey.isMigala(schemaId) && keys.all { it == '\'' || PinyinEditBuffer.isT9Digit(it, schemaId) }) {
+            return keys
+        }
         com.kingzcheung.xime.rime.t9DoublePinyinKeys(keys, reading,
             com.kingzcheung.xime.settings.DoublePinyinSchemes.find(schemaId))?.let { codes ->
             // 双拼键串按音节还原了分界，仅把手动分词带入编辑缓冲。

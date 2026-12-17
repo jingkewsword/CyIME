@@ -248,3 +248,19 @@ TEST(T9EditSuffixTest, BackspaceAfterPlainKeyEditWithSeparatorDeletesLastKey) {
     EXPECT_EQ("9433846", model.ToBuffer().digit_sequence);
     EXPECT_EQ("943'3846", model.ToBuffer().ToRimeInputString());
 }
+
+TEST(T9EditSuffixTest, MigalaExtraDigitsAreSchemaScopedAndUndoOneKeyAtATime) {
+    T9UndoModel model;
+    EXPECT_FALSE(model.ReplaceEditableSuffix("31"));
+    EXPECT_FALSE(model.ReplaceEditableSuffix("70"));
+    ASSERT_TRUE(model.ReplaceEditableSuffix("31", true, false));
+    EXPECT_FALSE(model.ReplaceEditableSuffix("70", true, false));
+    EXPECT_EQ("31", model.ToBuffer().digit_sequence);
+    ASSERT_TRUE(model.ReplaceEditableSuffix("3170", true, true));
+    EXPECT_EQ("3170", model.ToBuffer().ToRimeInputString());
+    ASSERT_TRUE(model.Backspace());
+    EXPECT_EQ("317", model.ToBuffer().digit_sequence);
+    ASSERT_TRUE(model.Backspace());
+    ASSERT_TRUE(model.Backspace());
+    EXPECT_EQ("3", model.ToBuffer().digit_sequence);
+}

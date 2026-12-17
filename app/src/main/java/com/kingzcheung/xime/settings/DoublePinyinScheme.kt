@@ -202,15 +202,15 @@ data class DoublePinyinScheme(
      * 词库、学习记录与 26 键双拼共用 rime_ice。
      */
     fun t9Schema(): String = renderT9Schema()
-    internal fun migalaT9Schema(): String = renderT9Schema(migala = true)
+    internal fun migalaT9Schema(tenKey: Boolean = false): String = renderT9Schema(migala = true, tenKey = tenKey)
 
-    private fun renderT9Schema(migala: Boolean = false): String {
+    private fun renderT9Schema(migala: Boolean = false, tenKey: Boolean = false): String {
         require(this == FLYPY || valid())
-        val t9 = if (migala) MigalaNineKey.ID else t9Id(id)
+        val t9 = if (tenKey) MigalaNineKey.TEN_ID else if (migala) MigalaNineKey.ID else t9Id(id)
         // ing 在分号上的方案（微软双拼）：分号和 L 同在 5 键上（键盘上分号紧挨着 L）。
         // 分词键（1）跟 26 键一样认单个键加 '（4' 是这个键开头的字）：以前没有这几条，单个数字后按分词，
         // 那一段一个拼写都对不上，候选只到分词前，后面打什么都不变，看着像卡死（11-18）。
-        val algebra = if (migala) MigalaNineKey.algebra else algebra() + separatorRules() + t9Digits().map { (letters, digit) -> "derive/[$letters]/$digit/" }
+        val algebra = if (migala) MigalaNineKey.algebra(tenKey) else algebra() + separatorRules() + t9Digits().map { (letters, digit) -> "derive/[$letters]/$digit/" }
         val laiLe = if (migala) null else listOfNotNull(code("lai"), code("le")).takeIf { it.size == 2 }?.joinToString("")
             ?.takeIf { keys -> keys.all { it in 'a'..'z' } }
             ?.map { key -> t9Digits().first { key in it.first }.second }?.joinToString("")
@@ -222,7 +222,7 @@ data class DoublePinyinScheme(
             |  schema_id: $t9
             |  language: zh
             |  input_scheme: double_pinyin
-            |  name: ${org.json.JSONObject.quote(if (migala) MigalaNineKey.NAME else name + "九键")}
+            |  name: ${org.json.JSONObject.quote(if (tenKey) MigalaNineKey.TEN_NAME else if (migala) MigalaNineKey.NAME else name + "九键")}
             |  version: "1"
             |  description: |
             |    CyIME 双拼方案（由键位表生成）的九键版本：每个字按它的两个双拼键所在的数字键输入。
@@ -286,7 +286,7 @@ data class DoublePinyinScheme(
             |  # 左侧拼音栏的读音由输入法按本方案的两个键算（NineKeyFuzzyReadings），引擎只负责点选后锁定；
             |  # 以前写 none，没开模糊音时双拼九键没有拼音栏，选不了读音（11-15）。候选上方按双拼两键一字显示拼音。
             |  left_panel_mode: pinyin
-            |  double_pinyin: true${if (migala) "\n  migala_digits: true\n" + MigalaNineKey.sentenceOptions else ""}
+            |  double_pinyin: true${if (migala) "\n  migala_digits: true\n" + (if (tenKey) "  migala_zero: true\n" else "") + MigalaNineKey.sentenceOptions else ""}
             |  isDisplayOriginalPreedit: false
             |
             |cyime:

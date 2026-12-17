@@ -203,6 +203,10 @@ class T9InputController(
     /** 当前输入缓冲区（供 KeyboardView 判断右选是否完整消费；缓存值，非主线程 JNI） */
     val inputBuffer: String get() = cachedInput
 
+    /** First key of an unfinished Migala pair, derived from the same snapshot as candidates. */
+    var migalaInitialKey: Char? by mutableStateOf(null)
+        private set
+
     var firstOptions: List<SyllableOption> by mutableStateOf(emptyList())
         private set
 
@@ -263,6 +267,7 @@ class T9InputController(
         leftColumnLocked = false
         _committedText = null
         cachedInput = ""
+        migalaInitialKey = null
     }
 
     /**
@@ -387,6 +392,8 @@ class T9InputController(
     ) {
         val rawInput = result.inputText
         cachedInput = rawInput
+        migalaInitialKey = if (panel.state == LeftPanelState.IDLE) null
+            else migalaPendingInitialKey(panel.pendingDigits)
 
         if (rawInput.isEmpty() && _committedText != result.committedText) {
             _committedText = result.committedText
@@ -459,9 +466,10 @@ class T9InputController(
         val selectionCandidateDigits: String,
         val panelDigits: String,
         val leftLocked: Boolean,
+        val pendingDigits: String,
     )
 
-    /** 解析 "STATE;PINYIN;DIGIT_LEN;SEL_DIGITS;PANEL_DIGITS;LEFT_LOCKED" 格式 */
+    /** 解析 "STATE;PINYIN;DIGIT_LEN;SEL_DIGITS;PANEL_DIGITS;LEFT_LOCKED[;PENDING_DIGITS]"。 */
     private fun parseLeftPanelState(raw: String): LeftPanelInfo {
         val parts = raw.split(";")
         return LeftPanelInfo(
@@ -475,6 +483,7 @@ class T9InputController(
             selectionCandidateDigits = parts.getOrNull(3) ?: "",
             panelDigits = parts.getOrNull(4) ?: "",
             leftLocked = parts.getOrNull(5) == "1",
+            pendingDigits = parts.getOrNull(6).orEmpty(),
         )
     }
 
@@ -710,6 +719,7 @@ class T9InputController(
         _selectionHistory = emptyList()
         _committedText = null
         cachedInput = ""
+        migalaInitialKey = null
         enqueue { rimeEngine.clearQueuedT9Composition() }
     }
 
@@ -725,3 +735,9 @@ class T9InputController(
  * 数字键/拂动字母排着没处理完（左栏快照还没跟上），都算在组数字串；否则照普通字母输入。
  */
 internal fun letterJoinsDigits(leftPanelIdle: Boolean, queuedKeys: Int): Boolean = !leftPanelIdle || queuedKeys > 0
+
+/** A Migala syllable uses two keys; consumed or locked-left codes are not part of this tail. */
+internal fun migalaPendingInitialKey(pendingDigits: String): Char? {
+    if (pendingDigits.length % 2 == 0 || pendingDigits.any { it !in '0'..'9' }) return null
+    return pendingDigits.last().takeIf { it in '2'..'9' }
+}

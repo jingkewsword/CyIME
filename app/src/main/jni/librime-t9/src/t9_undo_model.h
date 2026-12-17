@@ -145,7 +145,7 @@ public:
 
     // Replace only unconfirmed input, retaining committed segments, captures and
     // their undo operations. Invalid pinyin leaves the model unchanged.
-    bool ReplaceEditableSuffix(const std::string& pinyin);
+    bool ReplaceEditableSuffix(const std::string& pinyin, bool migala_digits = false, bool migala_zero = false);
 
     // 清空全部状态（对应 EnterIdle / ClearComposition 的 undo_model 同步）
     void Clear();

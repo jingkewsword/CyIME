@@ -4,6 +4,15 @@ import org.junit.Assert.*
 import org.junit.Test
 
 class PinyinEditBufferTest {
+    @Test fun migalaPreeditKeepsOnlyItsOwnExtraPhysicalKeys() {
+        assertEquals("3'7", PinyinEditBuffer.normalizedT9("31'70"))
+        assertEquals("31'7", PinyinEditBuffer.normalizedT9("31'70", "cyime_migala3_t9"))
+        assertEquals("31'70", PinyinEditBuffer.normalizedT9("31'70", "cyime_migala3_t10"))
+        assertEquals("31'70" to 2, editT9Keys("3'70", 1, "1"))
+        assertEquals("31'70" to 5, editT9Keys("31'7", 4, "0"))
+        assertEquals("31'7" to 4, editT9Keys("31'70", 5, "delete"))
+    }
+
     @Test fun nineKeyEditsPreserveManualSeparatorsButSkipAutomaticSpaces() {
         assertEquals("64" to 2, editT9Keys("ni'", 3, "delete"))
         assertEquals("64" to 2, editT9Keys("ni h", 4, "delete"))

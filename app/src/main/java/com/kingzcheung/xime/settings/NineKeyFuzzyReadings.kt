@@ -1,14 +1,14 @@
 package com.kingzcheung.xime.settings
 
 /** 九键左栏的读音索引。按键本身仍查原来的数字词图，点选读音后才用字母查词。 */
-internal class NineKeyFuzzyReadings(val scheme: DoublePinyinScheme?, groups: Set<SpellingPatches.Fuzzy>, internal val migala: Boolean = false) {
+internal class NineKeyFuzzyReadings(val scheme: DoublePinyinScheme?, groups: Set<SpellingPatches.Fuzzy>, internal val migala: Boolean = false, private val tenKey: Boolean = false) {
     data class Reading(val pinyin: String, val spelling: String, val digits: Int, val near: Boolean, val typed: String)
 
     private val index = buildMap<String, MutableList<Reading>> {
         for (reading in DoublePinyinScheme.SYLLABLES) {
-            val spelling = (if (migala) MigalaNineKey.byPinyin[reading]?.spelling else code(scheme, reading)) ?: continue
+            val spelling = (if (migala) (if (tenKey) MigalaNineKey.tenByPinyin else MigalaNineKey.byPinyin)[reading]?.spelling else code(scheme, reading)) ?: continue
             fun add(typed: String, near: Boolean) {
-                val digits = if (migala) MigalaNineKey.digits(typed) ?: return else {
+                val digits = if (migala) MigalaNineKey.digits(typed, tenKey) ?: return else {
                     val keys = code(scheme, typed) ?: return
                     keys.map { digitOf(it) ?: return }.joinToString("")
                 }
