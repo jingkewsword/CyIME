@@ -840,11 +840,18 @@ class RimeEngine {
                 .t9PhraseReadings(File(userDataDir)).also { phraseReadings = it }
             readings[top.text to input]?.let { return it }
         }
-        if (profile.hasExactT9Letters(input, preedit)) return input
+        val migala = com.kingzcheung.xime.settings.MigalaNineKey.isMigala(schema)
+        if (!migala && profile.hasExactT9Letters(input, preedit)) return input
         // A nine-key caret inside the code leaves the raw keys after it in Rime's preedit.
         t9CaretReading?.let { (code, reading) ->
             if (code == input && reading.isNotEmpty() && preedit != reading &&
                 (nativePinyinEditSnapshot().getOrNull(1)?.toIntOrNull() ?: input.length) < input.length) return reading
+        }
+        // 米旮旯没有供用户记忆的双拼字母码，三种布局都显示读音。
+        if (migala) {
+            if (nativeIsAsciiMode()) return preedit
+            val reading = migalaPreedit(schema, input, preedit, spelling)
+            return if (profile.hasExactT9Letters(input, reading)) input else reading
         }
         if (doublePinyinKeysPreedit && com.kingzcheung.xime.settings.DoublePinyinSchemes.isT9(schema)) return t9DoublePinyinPreedit(input, preedit, spelling, schema)
         // 注音：没转成字的尾巴 Rime 照大千键码原样显示（ㄒㄧㄢˋy、ㄗㄞˋfm4），换回注音符号（yuzlyn 12-01「碼字長一點就出現字母了」）。
