@@ -277,7 +277,7 @@ data class DoublePinyinScheme(
             |translator:
             |  dictionary: rime_ice
             |  prism: $t9
-            |  max_homophones: 32
+            |  max_homophones: 32${if (migala) "\n  max_sentences: 16\n  sentence_char_homophones: 4\n  sentence_cutoff_threshold: 100" else ""}
             |  spelling_hints: 100
             |  always_show_comments: true
             |  comment_format: []
@@ -286,7 +286,7 @@ data class DoublePinyinScheme(
             |  # 左侧拼音栏的读音由输入法按本方案的两个键算（NineKeyFuzzyReadings），引擎只负责点选后锁定；
             |  # 以前写 none，没开模糊音时双拼九键没有拼音栏，选不了读音（11-15）。候选上方按双拼两键一字显示拼音。
             |  left_panel_mode: pinyin
-            |  double_pinyin: true${if (migala) "\n  migala_digits: true" else ""}
+            |  double_pinyin: true${if (migala) "\n  migala_digits: true\n" + MigalaNineKey.sentenceOptions else ""}
             |  isDisplayOriginalPreedit: false
             |
             |cyime:

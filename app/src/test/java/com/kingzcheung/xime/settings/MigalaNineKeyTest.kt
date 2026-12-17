@@ -19,6 +19,8 @@ class MigalaNineKeyTest {
     @Test fun generatedSchemaDoesNotModifyExistingSchemes() {
         val migala = DoublePinyinScheme.FLYPY.migalaT9Schema()
         assertTrue("  migala_digits: true" in migala)
+        assertTrue("  sentence_model: t9_rerank" in migala)
+        assertTrue("  rescore_keys_per_syllable: 2" in migala)
         assertFalse("accept: 1, send: apostrophe" in migala)
         assertTrue(DoublePinyinSchemes.isT9(MigalaNineKey.ID))
         val xiaohe = DoublePinyinScheme.FLYPY.t9Schema()

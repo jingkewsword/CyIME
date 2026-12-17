@@ -32,6 +32,23 @@ internal object MigalaNineKey {
     }
     val byPinyin = entries.associateBy(Entry::reading)
 
+    // Reuse the bundled text rescoring models and the existing two-keys-per-syllable policy.
+    val sentenceOptions = """
+        |  sentence_rescore: true
+        |  rescore_keys_per_syllable: 2
+        |  ngram_model: t9_ngram
+        |  ngram_sentence_start: false
+        |  rescore_rime_weight: 0.15
+        |  near_homophone_penalty: 3.0
+        |  sentence_model: t9_rerank
+        |  sentence_weight: 2.05
+        |  sentence_margin: 1.15
+        |  sentence_min_syllables: 4
+        |  sentence_max_candidates: 24
+        |  sentence_use_context: true
+        |  context_weight: 0.5
+    """.trimMargin()
+
     // Exact two-letter internal codes let the existing native left-selection path lock
     // the chosen reading. Bracketed intermediates prevent one xform chaining into another.
     val algebra: List<String> get() = buildList {
