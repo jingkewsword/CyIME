@@ -317,9 +317,9 @@ fun AboutContent(
                 )
                 AboutSettingsRow(
                     icon = Icons.TwoTone.BugReport,
-                    title = "GitHub Issues",
-                    subtitle = "公开缺陷追踪与功能建议",
-                    onClick = { uriHandler.openUri(if (isJkswordOffline) "$JKSWORD_REPO/issues" else "https://github.com/Cyletix/CyIME/issues") },
+                    title = if (isJkswordOffline) "本分支反馈" else "GitHub Issues",
+                    subtitle = if (isJkswordOffline) "打开 GitHub 项目页" else "公开缺陷追踪与功能建议",
+                    onClick = { uriHandler.openUri(if (isJkswordOffline) JKSWORD_REPO else "https://github.com/Cyletix/CyIME/issues") },
                     trailing = {
                         Icon(
                             imageVector = Icons.AutoMirrored.Filled.OpenInNew,
@@ -369,7 +369,7 @@ fun AboutContent(
                     title = "问题反馈",
                     subtitle = if (isJkswordOffline) "在浏览器向本分支反馈" else "提交 GitHub Issue 或导出脱敏诊断包",
                     onClick = if (isJkswordOffline) {
-                        { uriHandler.openUri("$JKSWORD_REPO/issues") }
+                        { uriHandler.openUri(JKSWORD_REPO) }
                     } else onNavigateToFeedback
                 )
                 HorizontalDivider(

@@ -3,7 +3,7 @@
 </p>
 <h1 align="center">JKSwordIME · 离线版</h1>
 
-**这是 jingkewsword 基于 [Cyletix/CyIME](https://github.com/Cyletix/CyIME) 1.16.11 制作的非官方修改版，不是 Cyletix 发布或签名的安装包。** 本分支的问题请反馈到 [本仓库 Issues](https://github.com/jingkewsword/CyIME/issues)。
+**这是 jingkewsword 基于 [Cyletix/CyIME](https://github.com/Cyletix/CyIME) 1.16.11 制作的非官方修改版，不是 Cyletix 发布或签名的安装包。** 本分支的问题请反馈到 [本仓库](https://github.com/jingkewsword/CyIME)。
 
 - 应用名：JKSword 离线输入法；包名：`com.cyletix.cyime.jksword.offline`；版本：`1.16.11-jksword.2`。
 - 新增九键米旮旯三，保留九键全拼、26 键全拼及自然码；离线完整包可预装本地听写和候选重排。
