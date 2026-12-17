@@ -190,6 +190,8 @@ android {
             initWith(getByName("release"))
             // :plugin-core 等 library 模块只有 debug/release，offline 变体回落到 release。
             matchingFallbacks += listOf("release")
+            applicationIdSuffix = ".jksword.offline"
+            versionNameSuffix = "-jksword.1"
         }
     }
     compileOptions {
@@ -296,10 +298,14 @@ android {
 }
 
 android.applicationVariants.all {
-    val appName = "CyIME"
+    val appName = if (buildType.name == "offline") "JKSwordIME" else "CyIME"
     outputs.all {
         val abi = filters.find { it.filterType.toString() == "ABI" }?.identifier ?: "universal"
-        val buildLabel = if (buildType.name == "debug") "-debug" else ""
+        val buildLabel = when (buildType.name) {
+            "debug" -> "-debug"
+            "offline" -> "-offline"
+            else -> ""
+        }
         val edition = if (providers.gradleProperty("bundleModels").orNull == "true") "-full" else ""
         (this as BaseVariantOutputImpl).outputFileName = "$appName-$versionName$edition$buildLabel-$abi.apk"
     }
