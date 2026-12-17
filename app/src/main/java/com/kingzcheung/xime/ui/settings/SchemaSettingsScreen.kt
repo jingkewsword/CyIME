@@ -492,17 +492,18 @@ internal fun orderedInstalledModeIds(context: Context, schemas: List<SchemaMeta>
     }).map { it.schemaId }
 
 internal enum class AvailableSchemaLayout(val label: String) {
-    ALL("全部"), KEYPAD("九键 / 十键"), QWERTY("26键"), OTHER("其他");
+    ALL("全部"), KEYPAD("九键 / 十键"), FOURTEEN("14键"), QWERTY("26键"), OTHER("其他");
 
     fun matches(layout: InputLayout): Boolean = when (this) {
         ALL -> true
         KEYPAD -> layout.kind == LayoutKind.T9
         QWERTY -> layout.id == InputLayout.QWERTY.id
-        OTHER -> !KEYPAD.matches(layout) && !QWERTY.matches(layout)
+        FOURTEEN -> layout.id == InputLayout.MERGED14.id
+        OTHER -> !KEYPAD.matches(layout) && !QWERTY.matches(layout) && !FOURTEEN.matches(layout)
     }
 }
 
-// 提高本地衍生版的米旮旯方案在添加列表里的优先级，不写入用户的方案顺序。
+// 仅排序待添加的方案，保留用户已启用方案的顺序。
 internal fun availableSchemas(
     schemas: List<SchemaMeta>,
     enabledIds: Set<String>,
@@ -515,8 +516,9 @@ internal fun availableSchemas(
         {
             when (it.schemaId) {
                 MigalaNineKey.ID -> 0
-                MigalaNineKey.TEN_ID -> 1
-                else -> 2
+                MigalaNineKey.SPACE_ID -> 1
+                MigalaNineKey.TEN_ID -> 2
+                else -> 3
             }
         },
         { it.schemaId !in com.kingzcheung.xime.settings.CyimeInputDefaults.listedWhenOff },
