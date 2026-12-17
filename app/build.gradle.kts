@@ -236,6 +236,8 @@ android {
     // overwrite the user's installed candidate model when only the application changes.
     if (providers.gradleProperty("jkswordUpdateOnly").orNull == "true") {
         require(providers.gradleProperty("bundleModels").orNull != "true")
+        // Compress DEX for the tiny sideload update; Android can still optimize it on install.
+        packaging.dex.useLegacyPackaging = true
         androidResources.ignoreAssetsPatterns.addAll(listOf("t9_ngram.lm", "t9_rerank.onnx", "t9_rerank.vocab"))
     }
     // 拍照识别模型（约 21 MB）：轻量版用到时再下载（模型目录 ocr-ppocr-v5，国内魔搭、海外 GitHub）；
