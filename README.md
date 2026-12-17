@@ -5,7 +5,7 @@
 
 **这是 jingkewsword 基于 [Cyletix/CyIME](https://github.com/Cyletix/CyIME) 1.16.11 制作的非官方修改版，不是 Cyletix 发布或签名的安装包。** 本分支的问题请反馈到 [本仓库](https://github.com/jingkewsword/CyIME)。
 
-- 应用名：JKSword 离线输入法；包名：`com.cyletix.cyime.jksword.offline`；版本：`1.16.11-jksword.2`。
+- 应用名：JKSword 离线输入法；包名：`com.cyletix.cyime.jksword.offline`；版本：`1.16.11-jksword.4`。
 - 新增九键米旮旯三，保留九键全拼、26 键全拼及自然码；离线完整包可预装本地听写和候选重排。
 - 离线包不声明 `INTERNET`。使用独立 D1 图标；官方原版可以同时安装。
 - [本分支安装、签名与模型更新说明](docs/jksword-offline-edition.md)。原作者、版权声明、[GPLv3](LICENSE) 及 [第三方许可](app/src/main/assets/NOTICE.txt) 保持不变。

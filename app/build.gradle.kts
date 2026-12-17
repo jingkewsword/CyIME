@@ -185,13 +185,13 @@ android {
         // 离线构建类型：initWith(release)，由 src/offline 的 manifest 叠加层移除 INTERNET 权限。
         // 产物（assembleOffline）供高敏感环境使用：系统层面禁止一切联网，模型/词库下载、
         // 扩展商店、检查更新、在线语音、样本贡献、剪贴板同步在该构建中均不可用，
-        // 需配合完整版离线模型内置包。现有 assembleDebug/assembleRelease 任务不受影响。
+        // 默认构建完整离线包；键盘更新包可不内置模型。正常 debug/release 不受影响。
         create("offline") {
             initWith(getByName("release"))
             // :plugin-core 等 library 模块只有 debug/release，offline 变体回落到 release。
             matchingFallbacks += listOf("release")
             applicationIdSuffix = ".jksword.offline"
-            versionNameSuffix = "-jksword.3"
+            versionNameSuffix = "-jksword.4"
         }
     }
     compileOptions {
@@ -250,7 +250,7 @@ android {
     // 为省 7–27 MB 改这些地方不值得。
     androidResources.noCompress.addAll(listOf("ch_PP-OCRv5_det_mobile.onnx", "ch_PP-OCRv5_rec_mobile.onnx"))
     // 拍照识别引擎 OpenCV（arm64 约 9 MB）同理：轻量版用到时和模型一起下载（模型目录 ocr-engine，ocr/OcrEngine.kt），
-    // 带模型的安装包照旧内置。它要的 libc++_shared.so 留在包里。离线包（assembleOffline）也必须带 bundleModels。
+    // 带模型的安装包照旧内置。它要的 libc++_shared.so 留在包里。完整离线包内置，键盘更新包可省略。
     if (providers.gradleProperty("bundleModels").orNull != "true")
         packaging.jniLibs.excludes.add("**/libopencv_java4.so")
     // 手写大模板（1.16）：生僻字模板（约 4.4 MB）跟汉字手写模型一起下载（模型目录 handwriting-rare），
@@ -323,7 +323,7 @@ android.applicationVariants.all {
 androidComponents {
     onVariants { variant ->
         if (variant.buildType == "offline") {
-            variant.outputs.forEach { it.versionCode.set(20261617) }
+            variant.outputs.forEach { it.versionCode.set(20261618) }
             return@onVariants
         }
         val vc = project.findProperty("versionCode")?.toString()?.toIntOrNull()
