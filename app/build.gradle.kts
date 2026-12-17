@@ -191,7 +191,7 @@ android {
             // :plugin-core 等 library 模块只有 debug/release，offline 变体回落到 release。
             matchingFallbacks += listOf("release")
             applicationIdSuffix = ".jksword.offline"
-            versionNameSuffix = "-jksword.1"
+            versionNameSuffix = "-jksword.2"
         }
     }
     compileOptions {
@@ -311,9 +311,13 @@ android.applicationVariants.all {
     }
 }
 
-// Nightly 构建通过 androidComponents API 覆盖 versionCode/versionName
+// Offline has its own update sequence; nightly overrides other variants only.
 androidComponents {
     onVariants { variant ->
+        if (variant.buildType == "offline") {
+            variant.outputs.forEach { it.versionCode.set(20261616) }
+            return@onVariants
+        }
         val vc = project.findProperty("versionCode")?.toString()?.toIntOrNull()
         val vn = project.findProperty("versionName")?.toString()
         if (vc != null && vn != null) {
