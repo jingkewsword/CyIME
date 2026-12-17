@@ -561,6 +561,8 @@ private fun T9KeyboardContent(
         .withLowerAction(t9SwipeBindings["$id.lower"], swipeHints.down && hintsActive, t9SwipeAction)
 
     // 九键字母跟「键帽字母大小写」走，和 26/14 键同一条规则（用户 11-05：选小写九键仍是 ABC）。只改显示。
+    val migala = (uiState.inputProfile.engineProfile as? com.kingzcheung.xime.settings.EngineProfile.Rime)?.schemaId ==
+        com.kingzcheung.xime.settings.MigalaNineKey.ID && !uiState.isAsciiMode
     val upperLetters = letterLabelsUppercase(LocalKeyboardInputPreferences.current, uiState.isAsciiMode, uiState.inputProfile)
     val density = LocalDensity.current
     val dragSpace = LocalKeyDragSpace.current
@@ -712,7 +714,7 @@ private fun T9KeyboardContent(
                 NineKeyButton(
                     swipes = swipesFor("1"),
 
-                    digit = "1", letters = "分词", flickDigitLongPress = true,
+                    digit = "1", letters = if (migala) com.kingzcheung.xime.settings.MigalaNineKey.hint('1') else "分词", flickDigitLongPress = true,
                     ctrlShortcutLetter = com.kingzcheung.xime.keyboard.CtrlShortcuts.t9Letter('1'),
                     onSwipeStateChange = onSwipeStateChange,
                     onClick = {
@@ -727,7 +729,7 @@ private fun T9KeyboardContent(
                 )
                 T9DigitKey(
                     swipes = swipesFor("2"),
-                    digit = "2", letters = "ABC", longPressItems = listOf("A", "B", "C"), uppercaseLetters = upperLetters, onCommitDirect = commitDirect,
+                    digit = "2", letters = if (migala) com.kingzcheung.xime.settings.MigalaNineKey.hint('2') else "ABC", longPressItems = listOf("A", "B", "C"), uppercaseLetters = upperLetters, onCommitDirect = commitDirect,
                     onClick = { if (callbacks.onPreeditKeyInput?.invoke("2") != true) controller.onDigitPressed("2") },
                     onLongPressSelect = { letter -> if (callbacks.onPreeditKeyInput?.invoke(letter) != true && !controller.onLetterFlicked(letter)) onKeyPress(letter) },
                     onSwipeStateChange = onSwipeStateChange,
@@ -739,7 +741,7 @@ private fun T9KeyboardContent(
                 )
                 T9DigitKey(
                     swipes = swipesFor("3"),
-                    digit = "3", letters = "DEF", longPressItems = listOf("D", "E", "F"), uppercaseLetters = upperLetters, onCommitDirect = commitDirect,
+                    digit = "3", letters = if (migala) com.kingzcheung.xime.settings.MigalaNineKey.hint('3') else "DEF", longPressItems = listOf("D", "E", "F"), uppercaseLetters = upperLetters, onCommitDirect = commitDirect,
                     onClick = { if (callbacks.onPreeditKeyInput?.invoke("3") != true) controller.onDigitPressed("3") },
                     onLongPressSelect = { letter -> if (callbacks.onPreeditKeyInput?.invoke(letter) != true && !controller.onLetterFlicked(letter)) onKeyPress(letter) },
                     onSwipeStateChange = onSwipeStateChange,
@@ -755,7 +757,7 @@ private fun T9KeyboardContent(
             ) {
                 T9DigitKey(
                     swipes = swipesFor("4"),
-                    digit = "4", letters = "GHI", longPressItems = listOf("G", "H", "I"), uppercaseLetters = upperLetters, onCommitDirect = commitDirect,
+                    digit = "4", letters = if (migala) com.kingzcheung.xime.settings.MigalaNineKey.hint('4') else "GHI", longPressItems = listOf("G", "H", "I"), uppercaseLetters = upperLetters, onCommitDirect = commitDirect,
                     onClick = { if (callbacks.onPreeditKeyInput?.invoke("4") != true) controller.onDigitPressed("4") },
                     onLongPressSelect = { letter -> if (callbacks.onPreeditKeyInput?.invoke(letter) != true && !controller.onLetterFlicked(letter)) onKeyPress(letter) },
                     onSwipeStateChange = onSwipeStateChange,
@@ -767,7 +769,7 @@ private fun T9KeyboardContent(
                 )
                 T9DigitKey(
                     swipes = swipesFor("5"),
-                    digit = "5", letters = "JKL", longPressItems = listOf("J", "K", "L"), uppercaseLetters = upperLetters, onCommitDirect = commitDirect,
+                    digit = "5", letters = if (migala) com.kingzcheung.xime.settings.MigalaNineKey.hint('5') else "JKL", longPressItems = listOf("J", "K", "L"), uppercaseLetters = upperLetters, onCommitDirect = commitDirect,
                     onClick = { if (callbacks.onPreeditKeyInput?.invoke("5") != true) controller.onDigitPressed("5") },
                     onLongPressSelect = { letter -> if (callbacks.onPreeditKeyInput?.invoke(letter) != true && !controller.onLetterFlicked(letter)) onKeyPress(letter) },
                     onSwipeStateChange = onSwipeStateChange,
@@ -779,7 +781,7 @@ private fun T9KeyboardContent(
                 )
                 T9DigitKey(
                     swipes = swipesFor("6"),
-                    digit = "6", letters = "MNO", longPressItems = listOf("M", "N", "O"), uppercaseLetters = upperLetters, onCommitDirect = commitDirect,
+                    digit = "6", letters = if (migala) com.kingzcheung.xime.settings.MigalaNineKey.hint('6') else "MNO", longPressItems = listOf("M", "N", "O"), uppercaseLetters = upperLetters, onCommitDirect = commitDirect,
                     onClick = { if (callbacks.onPreeditKeyInput?.invoke("6") != true) controller.onDigitPressed("6") },
                     onLongPressSelect = { letter -> if (callbacks.onPreeditKeyInput?.invoke(letter) != true && !controller.onLetterFlicked(letter)) onKeyPress(letter) },
                     onSwipeStateChange = onSwipeStateChange,
@@ -795,7 +797,7 @@ private fun T9KeyboardContent(
             ) {
                 T9DigitKey(
                     swipes = swipesFor("7"),
-                    digit = "7", letters = "PQRS", longPressItems = listOf("P", "Q", "R", "S"), uppercaseLetters = upperLetters, onCommitDirect = commitDirect,
+                    digit = "7", letters = if (migala) com.kingzcheung.xime.settings.MigalaNineKey.hint('7') else "PQRS", longPressItems = listOf("P", "Q", "R", "S"), uppercaseLetters = upperLetters, onCommitDirect = commitDirect,
                     onClick = { if (callbacks.onPreeditKeyInput?.invoke("7") != true) controller.onDigitPressed("7") },
                     onLongPressSelect = { letter -> if (callbacks.onPreeditKeyInput?.invoke(letter) != true && !controller.onLetterFlicked(letter)) onKeyPress(letter) },
                     onSwipeStateChange = onSwipeStateChange,
@@ -807,7 +809,7 @@ private fun T9KeyboardContent(
                 )
                 T9DigitKey(
                     swipes = swipesFor("8"),
-                    digit = "8", letters = "TUV", longPressItems = listOf("T", "U", "V"), uppercaseLetters = upperLetters, onCommitDirect = commitDirect,
+                    digit = "8", letters = if (migala) com.kingzcheung.xime.settings.MigalaNineKey.hint('8') else "TUV", longPressItems = listOf("T", "U", "V"), uppercaseLetters = upperLetters, onCommitDirect = commitDirect,
                     onClick = { if (callbacks.onPreeditKeyInput?.invoke("8") != true) controller.onDigitPressed("8") },
                     onLongPressSelect = { letter -> if (callbacks.onPreeditKeyInput?.invoke(letter) != true && !controller.onLetterFlicked(letter)) onKeyPress(letter) },
                     onSwipeStateChange = onSwipeStateChange,
@@ -819,7 +821,7 @@ private fun T9KeyboardContent(
                 )
                 T9DigitKey(
                     swipes = swipesFor("9"),
-                    digit = "9", letters = "WXYZ", longPressItems = listOf("W", "X", "Y", "Z"), uppercaseLetters = upperLetters, onCommitDirect = commitDirect,
+                    digit = "9", letters = if (migala) com.kingzcheung.xime.settings.MigalaNineKey.hint('9') else "WXYZ", longPressItems = listOf("W", "X", "Y", "Z"), uppercaseLetters = upperLetters, onCommitDirect = commitDirect,
                     onClick = { if (callbacks.onPreeditKeyInput?.invoke("9") != true) controller.onDigitPressed("9") },
                     onLongPressSelect = { letter -> if (callbacks.onPreeditKeyInput?.invoke(letter) != true && !controller.onLetterFlicked(letter)) onKeyPress(letter) },
                     onSwipeStateChange = onSwipeStateChange,

@@ -30,7 +30,7 @@ object DoublePinyinSchemes {
     }
 
     /** 双拼方案的九键版本（每个内置和自定义方案各一个，默认不启用）。 */
-    fun isT9(id: String) = id.endsWith(DoublePinyinScheme.T9_SUFFIX) && id.removeSuffix(DoublePinyinScheme.T9_SUFFIX).let {
+    fun isT9(id: String) = id == MigalaNineKey.ID || id.endsWith(DoublePinyinScheme.T9_SUFFIX) && id.removeSuffix(DoublePinyinScheme.T9_SUFFIX).let {
         isBuiltin(it) || isCustom(it)
     }
     /**
@@ -67,7 +67,7 @@ object DoublePinyinSchemes {
     fun layoutOf(id: String): String? = DoublePinyinScheme.splitLayoutVariant(id)?.takeIf { isOnLayout(id) }?.second
     /** 九键、14 键、布局版本对应的 26 键双拼方案 id；其他 id 原样返回。 */
     fun baseId(id: String): String = when {
-        isT9(id) -> id.removeSuffix(DoublePinyinScheme.T9_SUFFIX)
+        isT9(id) && id != MigalaNineKey.ID -> id.removeSuffix(DoublePinyinScheme.T9_SUFFIX)
         isK14(id) -> id.removeSuffix(DoublePinyinScheme.K14_SUFFIX)
         isOnLayout(id) -> DoublePinyinScheme.splitLayoutVariant(id)!!.first
         else -> id
@@ -364,6 +364,7 @@ object DoublePinyinSchemes {
         runCatching { forgetOldCorrectionIndexes(context, rimeDir) }
             .onFailure { Log.w(TAG, "Cannot drop old correction indexes from the schema list", it) }
         val layouts = mergedLayouts(context)
+        writeIfChanged(File(rimeDir, MigalaNineKey.ID + ".schema.yaml"), DoublePinyinScheme.FLYPY.migalaT9Schema())
         // 只有本机双拼依赖小鹤模板，导入方案引用自己的原文件。
         if (File(rimeDir, "$BASE.schema.yaml").isFile) {
             for (scheme in DoublePinyinScheme.ALL_BUILTINS + runCatching { load(context) }.getOrDefault(emptyList())) {

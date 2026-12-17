@@ -57,7 +57,7 @@ class T9InputController(
             options: List<Pair<String, Int>>, digits: String, fuzzy: NineKeyFuzzyReadings?,
             selectedSpelling: String = "", selectedLength: Int = 0,
         ): List<SyllableOption> {
-            val base = if (fuzzy?.scheme == null) options.map { SyllableOption(it.first, it.second) } else emptyList()
+            val base = if (fuzzy?.scheme == null && fuzzy?.migala != true) options.map { SyllableOption(it.first, it.second) } else emptyList()
             val readings = fuzzy?.options(digits).orEmpty()
             if (readings.isEmpty()) return base
 

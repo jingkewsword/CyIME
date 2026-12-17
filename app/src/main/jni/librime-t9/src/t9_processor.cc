@@ -92,6 +92,7 @@ T9Processor::T9Processor(const Ticket& ticket) : Processor(ticket) {
                 has_script_translator, panel_mode);
             bool double_pinyin = false;
             config->GetBool("t9/double_pinyin", &double_pinyin);
+            config->GetBool("t9/migala_digits", &migala_digits_);
             full_pinyin_ = has_script_translator && !double_pinyin;
             double_pinyin_ = has_script_translator && double_pinyin;
             if (double_pinyin_) {
@@ -174,7 +175,7 @@ ProcessResult T9Processor::ProcessKeyEvent(const KeyEvent& key_event) {
     }
 
     // 数字键 2-9
-    if (ch >= '2' && ch <= '9') {
+    if ((ch >= '2' && ch <= '9') || (migala_digits_ && ch == '1' && !ctx->get_option("ascii_mode"))) {
         return HandleDigitKey(static_cast<char>(ch));
     }
 
@@ -858,6 +859,7 @@ bool T9Processor::KeepsLetterConstraint(int pos, char letter) const {
 }
 
 bool T9Processor::FixLetter(char letter) {
+    if (migala_digits_) return false;
     if (letter >= 'A' && letter <= 'Z') letter = static_cast<char>(letter - 'A' + 'a');
     if (letter < 'a' || letter > 'z') return false;
     if (input_buffer_.is_empty() || state_machine_.is_idle()) return false;

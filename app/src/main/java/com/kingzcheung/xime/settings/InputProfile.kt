@@ -109,6 +109,7 @@ object InputProfiles {
     fun schemePreview(profile: InputProfile): String = when (profile.scheme) {
         InputScheme.PINYIN -> "pin'yin"
         InputScheme.DOUBLE_PINYIN -> when ((profile.engineProfile as? EngineProfile.Rime)?.schemaId) {
+            MigalaNineKey.ID -> MigalaNineKey.NAME
             "double_pinyin_flypy", "double_pinyin_flypy_14jian" -> "xn'he'ul'pb"
             else -> DoublePinyinSchemes.find((profile.engineProfile as? EngineProfile.Rime)?.schemaId.orEmpty())
                 ?.preview() ?: "双拼编码"
