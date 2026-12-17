@@ -191,7 +191,7 @@ android {
             // :plugin-core 等 library 模块只有 debug/release，offline 变体回落到 release。
             matchingFallbacks += listOf("release")
             applicationIdSuffix = ".jksword.offline"
-            versionNameSuffix = "-jksword.4"
+            versionNameSuffix = "-jksword.5"
         }
     }
     compileOptions {
@@ -323,7 +323,7 @@ android.applicationVariants.all {
 androidComponents {
     onVariants { variant ->
         if (variant.buildType == "offline") {
-            variant.outputs.forEach { it.versionCode.set(20261618) }
+            variant.outputs.forEach { it.versionCode.set(20261619) }
             return@onVariants
         }
         val vc = project.findProperty("versionCode")?.toString()?.toIntOrNull()
