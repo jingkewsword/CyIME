@@ -613,6 +613,20 @@ private fun LayoutDisplayPage(
                         Switch(checked = wideCandidateSpacing, onCheckedChange = null)
                     }
                     CandidateSpacingLegend(wideCandidateSpacing)
+                    HorizontalDivider(Modifier.padding(start = 16.dp), thickness = 0.5.dp,
+                        color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
+                    var mergeExpandedCandidateBar by remember {
+                        mutableStateOf(SettingsPreferences.mergeExpandedCandidateBar(context))
+                    }
+                    CandidateSwitchRow(
+                        "展开时合并候选栏", "展开时从第一项开始排列候选词，顶部保留拼音和按钮。",
+                        mergeExpandedCandidateBar,
+                        onCheckedChange = {
+                            mergeExpandedCandidateBar = it
+                            SettingsPreferences.setMergeExpandedCandidateBar(context, it)
+                        },
+                        tag = "merge-expanded-candidate-bar-setting",
+                    )
                     HorizontalDivider(
                         modifier = Modifier.padding(start = 16.dp),
                         thickness = 0.5.dp,

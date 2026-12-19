@@ -28,6 +28,7 @@ internal object PortablePreferences {
     private val display = mapOf(
         "PreeditTones" to Flag(SettingsPreferences.KEY_PREEDIT_TONES, false),
         "CorrectedSpelling" to Flag(SettingsPreferences.KEY_PREEDIT_LINE_CORRECTED, true),
+        "MergeExpandedCandidateBar" to Flag(SettingsPreferences.KEY_MERGE_EXPANDED_CANDIDATE_BAR, false),
         "WideCandidateSpacing" to Flag(SettingsPreferences.KEY_WIDE_CANDIDATE_SPACING, false),
         "LearnedMarks" to Flag(SettingsPreferences.KEY_SHOW_LEARNED_MARK, true),
         "SwipeUpHints" to Flag(SettingsPreferences.KEY_SWIPE_UP_HINTS_ENABLED, true),

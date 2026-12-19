@@ -2,6 +2,25 @@ package com.kingzcheung.xime.ui.keyboard
 import org.junit.Assert.assertEquals
 import org.junit.Test
 class CandidateStripGeometryTest {
+ @Test fun mergedPageUsesTheCurrentFullListWithoutWaitingForAStripPrefix() {
+  val state = com.kingzcheung.xime.service.CandidateState(
+   candidates = listOf("输入", "输"),
+   engineRevision = 42L,
+  )
+  val loaded = state.copy(expandedCandidatesLoaded = true, expandedCandidates = listOf(
+   com.kingzcheung.xime.rime.RimeCandidate("输入", ""),
+   com.kingzcheung.xime.rime.RimeCandidate("输", ""),
+  ))
+  assertEquals(false, KeyboardInputPreferences().mergeExpandedCandidateBar)
+  assertEquals(false, useMergedCandidateStrip(true, state))
+  assertEquals(false, useMergedCandidateStrip(false, loaded))
+  assertEquals(false, useMergedCandidateStrip(true, loaded.copy(expandedCandidates = emptyList())))
+  val entries = listOf(CandidateEntry("输入", globalIndex = 0), CandidateEntry("输", globalIndex = 4))
+  assertEquals(listOf(0, 4), remainingCandidates(entries, listOf("输入"),
+   merged = useMergedCandidateStrip(true, loaded)).map { it.globalIndex })
+  assertEquals(listOf(4), remainingCandidates(entries, listOf("输入")).map { it.globalIndex })
+ }
+
  @Test fun clippingTransparentPaddingKeepsBothEdgeWordsReadable() {
   assertEquals(true, candidateLabelFits(-8, 36, 8, 0, 100))
   assertEquals(true, candidateLabelFits(72, 36, 8, 0, 100))
