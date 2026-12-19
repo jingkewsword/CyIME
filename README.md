@@ -1,4 +1,20 @@
-<h1 align="center">CyIME</h1>
+<p align="center">
+  <img src="docs/assets/jkswordime-d1.svg" width="96" alt="JKSwordIME D1 三叶图标">
+</p>
+<h1 align="center">JKSwordIME · 离线版</h1>
+
+**这是 jingkewsword 基于 [Cyletix/CyIME](https://github.com/Cyletix/CyIME) 1.16.11 制作的个人离线修改版，不是 Cyletix 发布或签名的安装包。** 本分支的问题请反馈到 [本仓库](https://github.com/jingkewsword/CyIME)。
+
+- 应用名：JKSword 离线输入法；包名：`com.cyletix.cyime.jksword.offline`；版本：`1.16.11-jksword.5`。
+- 本分支适配九键米旮旯三双拼，保留九键全拼、26 键全拼及自然码。听写和候选重排均由 CyIME 原版提供；本分支的完整离线包预装所需模型，可直接离线使用。
+- 离线包不声明 `INTERNET`。使用独立 D1 图标；官方原版可以同时安装。
+- [本分支安装、签名与模型更新说明](docs/jksword-offline-edition.md)。原作者、版权声明、[GPLv3](LICENSE) 及 [第三方许可](app/src/main/assets/NOTICE.txt) 保持不变。
+
+---
+
+## 上游 CyIME 原说明
+
+下文保留上游项目说明、鸣谢和官方发布信息；其中「官方安装包」均指 **Cyletix 的 CyIME**，不指本分支。
 
 <p align="center">
   <a href="README.en.md">English</a> · <a href="README.zh-TW.md">繁體中文</a>

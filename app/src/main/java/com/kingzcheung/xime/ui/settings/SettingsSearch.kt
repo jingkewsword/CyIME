@@ -375,6 +375,7 @@ internal val SettingsSearchIndex: List<SettingsSearchEntry> = run {
         // 外观 › 候选词
         SettingsSearchEntry("候选字大小", candidates, candidatePage, "候选 字号 字体大小 文字大小"),
         SettingsSearchEntry("突出显示选中词", candidates, candidatePage, "首选词 首选字 候选字 选中 高亮 字重 加粗 太黑 太粗 粗细 浓度"),
+        SettingsSearchEntry("展开时合并候选栏", candidates, candidatePage, "候选 展开 合并 顶部 第一行 对齐 排列"),
         SettingsSearchEntry("候选词间距加宽", candidates, candidatePage, "候选 间距 间隔 太挤 密度 单字 宽松 分隔线 竖线"),
         // 11-09 反馈：有人按「取消候选按钮」「关闭候选按钮」找，记不住「候选栏」在前。
         // 11-24 照效果图改名「显示 ‹ 取消键」「关联想用 ⊗」，原来的名字留作关键词；两个开关各管各的。
@@ -397,6 +398,7 @@ internal val SettingsSearchIndex: List<SettingsSearchEntry> = run {
         SettingsSearchEntry("英文补全建议", englishPath, english, "英语 英文补全单词 字母前缀 单词补全 联想 字词建议 prefix completion Gboard"),
         // 九键的「下一项」键：搜「下一项」时排在上面「候选注释内容」后面（同分按先后）
         SettingsSearchEntry("去掉 0 键，回车加高", ninePath, nine, "九键 笔画 笔画去掉 0 键 0键 零键 数字0 去掉0 大回车 回车加高 合并 下一项 上一项 回车键 确定键"),
+        SettingsSearchEntry("回车滑动输入 0", ninePath, nine, "九键 回车 上滑 下滑 0 零 数字0 0键 零键"),
         SettingsSearchEntry("空格上滑输入 0", ninePath, nine, "九键 空格 上滑 0 零 数字0 0键 零键 下一项 箭头 光标"),
         SettingsSearchEntry("笔画编码显示成 一丨丿丶乛", ninePath, nine, "笔画 编码 输入串 hspnz 字母 横竖撇点折 一丨丿丶乛 笔画显示 部首 乛 乙"),
         SettingsSearchEntry("显示纠错标记", candidates, candidatePage, "纠错 拼音 标注 红字 隐藏", section = "拼音显示"),

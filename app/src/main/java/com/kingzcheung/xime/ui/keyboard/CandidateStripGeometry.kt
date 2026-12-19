@@ -84,8 +84,14 @@ internal inline fun candidateTailPadding(total: Int, available: Int, spacing: In
 }
 
 /** Remove the rendered prefix only; global engine indices survive filtering/reflow unchanged. */
-internal fun remainingCandidates(entries: List<CandidateEntry>, visible: List<String>): List<CandidateEntry> =
-    if (entries.take(visible.size).map { it.text } == visible) entries.drop(visible.size) else entries
+internal fun remainingCandidates(
+    entries: List<CandidateEntry>, visible: List<String>, merged: Boolean = false,
+): List<CandidateEntry> =
+    if (!merged && entries.take(visible.size).map { it.text } == visible) entries.drop(visible.size) else entries
+
+// ExpandedCandidateLoader publishes data only for the owning engine revision.
+internal fun useMergedCandidateStrip(requested: Boolean, state: com.kingzcheung.xime.service.CandidateState): Boolean =
+    requested && state.expandedCandidatesLoaded && state.expandedCandidates.isNotEmpty()
 
 /** 分体候选窗口：[range] 为显示的候选，前 [leftCount] 个排在中缝左边。 */
 internal data class CandidateWindowSplit(val range: IntRange, val leftCount: Int)

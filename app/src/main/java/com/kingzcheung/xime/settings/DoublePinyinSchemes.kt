@@ -30,7 +30,7 @@ object DoublePinyinSchemes {
     }
 
     /** 双拼方案的九键版本（每个内置和自定义方案各一个，默认不启用）。 */
-    fun isT9(id: String) = id.endsWith(DoublePinyinScheme.T9_SUFFIX) && id.removeSuffix(DoublePinyinScheme.T9_SUFFIX).let {
+    fun isT9(id: String) = MigalaNineKey.isMigala(id) || id.endsWith(DoublePinyinScheme.T9_SUFFIX) && id.removeSuffix(DoublePinyinScheme.T9_SUFFIX).let {
         isBuiltin(it) || isCustom(it)
     }
     /**
@@ -67,7 +67,7 @@ object DoublePinyinSchemes {
     fun layoutOf(id: String): String? = DoublePinyinScheme.splitLayoutVariant(id)?.takeIf { isOnLayout(id) }?.second
     /** 九键、14 键、布局版本对应的 26 键双拼方案 id；其他 id 原样返回。 */
     fun baseId(id: String): String = when {
-        isT9(id) -> id.removeSuffix(DoublePinyinScheme.T9_SUFFIX)
+        isT9(id) && !MigalaNineKey.isMigala(id) -> id.removeSuffix(DoublePinyinScheme.T9_SUFFIX)
         isK14(id) -> id.removeSuffix(DoublePinyinScheme.K14_SUFFIX)
         isOnLayout(id) -> DoublePinyinScheme.splitLayoutVariant(id)!!.first
         else -> id
@@ -76,7 +76,8 @@ object DoublePinyinSchemes {
     @Volatile private var cached: List<DoublePinyinScheme> = emptyList()
 
     /** 方案卡片的示例编码用；自定义方案在读过一次键位表后可查到。 */
-    fun find(id: String): DoublePinyinScheme? = if (isT9(id)) find(id.removeSuffix(DoublePinyinScheme.T9_SUFFIX))
+    fun find(id: String): DoublePinyinScheme? = if (MigalaNineKey.isMigala(id)) null
+        else if (isT9(id)) find(id.removeSuffix(DoublePinyinScheme.T9_SUFFIX))
         else if (isK14(id)) find(id.removeSuffix(DoublePinyinScheme.K14_SUFFIX))
         else if (isOnLayout(id)) find(baseId(id))
         else DoublePinyinScheme.ALL_BUILTINS.firstOrNull { it.id == id } ?: cached.firstOrNull { it.id == id }
@@ -364,6 +365,9 @@ object DoublePinyinSchemes {
         runCatching { forgetOldCorrectionIndexes(context, rimeDir) }
             .onFailure { Log.w(TAG, "Cannot drop old correction indexes from the schema list", it) }
         val layouts = mergedLayouts(context)
+        writeIfChanged(File(rimeDir, MigalaNineKey.ID + ".schema.yaml"), DoublePinyinScheme.FLYPY.migalaT9Schema())
+        writeIfChanged(File(rimeDir, MigalaNineKey.TEN_ID + ".schema.yaml"), DoublePinyinScheme.FLYPY.migalaT9Schema(tenKey = true))
+        writeIfChanged(File(rimeDir, MigalaNineKey.SPACE_ID + ".schema.yaml"), DoublePinyinScheme.FLYPY.migalaT9Schema(spaceZero = true))
         // 只有本机双拼依赖小鹤模板，导入方案引用自己的原文件。
         if (File(rimeDir, "$BASE.schema.yaml").isFile) {
             for (scheme in DoublePinyinScheme.ALL_BUILTINS + runCatching { load(context) }.getOrDefault(emptyList())) {

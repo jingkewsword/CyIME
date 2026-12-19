@@ -70,11 +70,22 @@ internal fun mapCodeOffset(from: String, to: String, offset: Int): Int {
 }
 
 internal object PinyinEditBuffer {
+    fun migalaSpaceIsFinalAtCaret(session: PinyinEditSession): Boolean =
+        session.isT9 && session.schemaId == com.kingzcheung.xime.settings.MigalaNineKey.SPACE_ID &&
+            migalaPendingInitialKey(
+                session.text.take(session.caret.coerceIn(0, session.text.length)).substringAfterLast('\'')
+                    .filterNot(Char::isWhitespace)
+            ) != null
+
+    fun isT9Digit(c: Char, schemaId: String?): Boolean = c in '2'..'9' ||
+        (c == '1' && com.kingzcheung.xime.settings.MigalaNineKey.isMigala(schemaId)) ||
+        (c == '0' && com.kingzcheung.xime.settings.MigalaNineKey.usesZero(schemaId))
+
     fun supports(schema: String): Boolean =
         com.kingzcheung.xime.settings.InputProfiles.describe(schema).capabilities.editableCode
 
-    fun normalizedT9(text: String): String = text.lowercase().replace('ü', 'v')
-        .replace(' ', '\'').filter { it in 'a'..'z' || it in '2'..'9' || it == '\'' }
+    fun normalizedT9(text: String, schemaId: String? = null): String = text.lowercase().replace('ü', 'v')
+        .replace(' ', '\'').filter { it in 'a'..'z' || isT9Digit(it, schemaId) || it == '\'' }
 
     fun normalized(text: String): String = text.lowercase().replace('ü', 'v')
         .replace(' ', '\'').filter { it in 'a'..'z' || it == '\'' }

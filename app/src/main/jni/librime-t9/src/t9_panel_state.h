@@ -24,6 +24,8 @@ struct LeftPanelStateData {
     std::string selection_candidate_digits;
     std::string panel_digits;
     bool left_locked = false;
+    // Unconsumed code; unlike panel_digits, never falls back to the left-rail selection.
+    std::string pending_digits;
 };
 
 // P2（2026-07-19）：面板状态查询的只读上下文。

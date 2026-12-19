@@ -301,6 +301,7 @@ fun CandidateBar(
     /** 统一辅助码入口（12-08）：各布局打拼音时在候选栏右侧显示「辅」，不再占 26/14 键 Shift 或九键「符」。 */
     auxCodeShown: Boolean = false,
     auxCodeOpen: Boolean = false,
+    hideCandidateWords: Boolean = false,
     onAuxCode: (() -> Unit)? = null,
 ) {
     // 自动填充建议（密码框、账号框里密码管理器给的账号）在未开始输入时优先显示，不被 30 秒内复制过的旧剪贴板预览挡住；点「<」收起后仍可看到剪贴板或工具栏。
@@ -462,8 +463,8 @@ fun CandidateBar(
         }
         is CandidateBarState.ChineseCandidates -> {
             // 候选栏只排放得下的几个，其余可左右滑动查看；展开列表接到候选栏时也全部可滑到（只排可见的几个）。
-            displayCandidates = s.candidates
-            displayComments = s.comments
+            displayCandidates = if (hideCandidateWords) emptyList() else s.candidates
+            displayComments = if (hideCandidateWords) emptyList() else s.comments
 
             hasAnyMore = s.hasMore || s.candidates.size > 1
             showLeftIcon = false
@@ -843,7 +844,7 @@ fun CandidateBar(
                     // 也不因为滑了一下收起展开页：展开、收回只靠拉。
                     firstScreenOnly = swipeExpand,
                     onUserScroll = callbacks.onCandidateStripScrolled.takeUnless { swipeExpand },
-                    onNearEnd = callbacks.onCandidateStripNearEnd,
+                    onNearEnd = callbacks.onCandidateStripNearEnd.takeUnless { hideCandidateWords },
                     scrollKey = (state as? CandidateBarState.ChineseCandidates)?.let { it.inputText to it.candidates.firstOrNull() },
                     itemPadding = candidateItemPadding,
                 )

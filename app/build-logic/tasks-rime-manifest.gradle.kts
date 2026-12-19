@@ -11,9 +11,12 @@ val roots = listOf(
 )
 // The elder package leaves the Japanese and the letter-language (Spanish, German…) assets out of the APK, so out of the manifest too.
 val elder = providers.gradleProperty("elderEdition").orNull == "true"
+val jkswordUpdateOnly = providers.gradleProperty("jkswordUpdateOnly").orNull == "true"
+val updateOnlyOmittedModels = setOf("t9_ngram.lm", "t9_rerank.onnx", "t9_rerank.vocab")
 val prepareRimeManifest by tasks.registering {
     dependsOn("prepareChineseDictionaries", "prepareStrokeDictionary", "prepareCangjieDictionary", "prepareJapaneseDictionaries")
     inputs.property("elder", elder)
+    inputs.property("jkswordUpdateOnly", jkswordUpdateOnly)
     inputs.files(roots.map { it.second })
     outputs.dir(manifestOutput)
     doLast {
@@ -21,7 +24,7 @@ val prepareRimeManifest by tasks.registering {
         for ((assetRoot, root) in roots) if (!(elder && assetRoot in setOf("rime_japanese", "rime_letters"))) root.walkTopDown().filter { it.isFile }.forEach { source ->
             val relative = source.relativeTo(root).invariantSeparatorsPath
             // 长句重排已停用，两种包都不带这个模型（与 build.gradle.kts 的资源忽略规则一致）。
-            if (assetRoot == "rime_chinese" && relative == "t9_sentence.onnx") return@forEach
+            if (assetRoot == "rime_chinese" && (relative == "t9_sentence.onnx" || jkswordUpdateOnly && relative in updateOnlyOmittedModels)) return@forEach
             if (relative.endsWith(".md") || relative.startsWith("LICENSE") || relative.endsWith(".custom.yaml")) return@forEach
             // Optional layouts are installed only when missing; a user's edited schema stays theirs.
             if (assetRoot == "rime_ice" && relative in setOf("pinyin_qwjrtk.schema.yaml", "pinyin_cyletix10.schema.yaml", "pinyin_colemak.schema.yaml", "pinyin_typewise.schema.yaml")) return@forEach

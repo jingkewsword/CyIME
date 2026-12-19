@@ -1,19 +1,21 @@
 package com.kingzcheung.xime.settings
 
 /** 九键左栏的读音索引。按键本身仍查原来的数字词图，点选读音后才用字母查词。 */
-internal class NineKeyFuzzyReadings(val scheme: DoublePinyinScheme?, groups: Set<SpellingPatches.Fuzzy>) {
+internal class NineKeyFuzzyReadings(val scheme: DoublePinyinScheme?, groups: Set<SpellingPatches.Fuzzy>, internal val migala: Boolean = false, private val tenKey: Boolean = false) {
     data class Reading(val pinyin: String, val spelling: String, val digits: Int, val near: Boolean, val typed: String)
 
     private val index = buildMap<String, MutableList<Reading>> {
         for (reading in DoublePinyinScheme.SYLLABLES) {
-            val spelling = code(scheme, reading) ?: continue
+            val spelling = (if (migala) (if (tenKey) MigalaNineKey.tenByPinyin else MigalaNineKey.byPinyin)[reading]?.spelling else code(scheme, reading)) ?: continue
             fun add(typed: String, near: Boolean) {
-                val keys = code(scheme, typed) ?: return
-                val digits = keys.map { digitOf(it) ?: return }.joinToString("")
+                val digits = if (migala) MigalaNineKey.digits(typed, tenKey) ?: return else {
+                    val keys = code(scheme, typed) ?: return
+                    keys.map { digitOf(it) ?: return }.joinToString("")
+                }
                 getOrPut(digits) { ArrayList() }.add(Reading(reading, spelling, digits.length, near, typed))
             }
             // 全拼的精确读音已有原生左栏；双拼的读音必须按当前方案的两个键计算。
-            if (scheme != null) add(reading, false)
+            if (scheme != null || migala) add(reading, false)
             for (typed in alternatives(reading, groups)) add(typed, true)
         }
     }.mapValues { (_, readings) -> readings.sortedBy { it.near }.distinctBy { it.pinyin } }

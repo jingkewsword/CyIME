@@ -1660,7 +1660,8 @@ internal class ImeKeyRouter(private val service: XimeInputMethodService) {
 
     internal fun handleKeyPress(key: String, isShifted: Boolean, hardwarePageDirection: Int = 0,
         languageSwitchMode: com.kingzcheung.xime.settings.LanguageSwitchMode? = null,
-        hardwareEvent: KeyEvent? = null, mergedKey: Boolean = false, customSwipe: CustomMergedSwipe? = null) {
+        hardwareEvent: KeyEvent? = null, mergedKey: Boolean = false, customSwipe: CustomMergedSwipe? = null,
+        migalaSpace: (suspend () -> Boolean)? = null) {
         forgetUndo.dismiss()
         if (hasPendingCandidateCommit) {
             service.noteInputDropped("key_pending_commit")
@@ -1669,7 +1670,7 @@ internal class ImeKeyRouter(private val service: XimeInputMethodService) {
         val inherited = InputCommandOwner.current.get()
         if (inherited != null) {
             inherited.requireCurrent(service.inputReadiness, service.uiState.value.inputSessionId)
-            routeKeyPress(key, isShifted, hardwarePageDirection, languageSwitchMode, hardwareEvent, mergedKey, customSwipe)
+            routeKeyPress(key, isShifted, hardwarePageDirection, languageSwitchMode, hardwareEvent, mergedKey, customSwipe, migalaSpace)
             return
         }
         check(android.os.Looper.myLooper() == android.os.Looper.getMainLooper()) {
@@ -1678,7 +1679,7 @@ internal class ImeKeyRouter(private val service: XimeInputMethodService) {
         val admission = service.inputReadiness.ticket() ?: return service.noteInputDropped("key_not_ready")
         // 实体键盘 Tab：手写板上还没确认的字先排队上屏，再处理 Tab（否则 Tab 换了输入框，这些字就丢了）
         if (hardwareEvent?.keyCode == KeyEvent.KEYCODE_TAB) service.keyboardViewModel.confirmPendingHandwriting?.invoke()
-        commandOwner(admission).runInline { routeKeyPress(key, isShifted, hardwarePageDirection, languageSwitchMode, hardwareEvent, mergedKey, customSwipe) }
+        commandOwner(admission).runInline { routeKeyPress(key, isShifted, hardwarePageDirection, languageSwitchMode, hardwareEvent, mergedKey, customSwipe, migalaSpace) }
     }
 
     private fun noteQueuedKeyDropped(reason: String) {
@@ -1686,9 +1687,17 @@ internal class ImeKeyRouter(private val service: XimeInputMethodService) {
         service.serviceScope.launch { service.noteInputDropped(reason) }
     }
 
+    private fun insertToolPanelSpace() {
+        ToolPanelEditTextHolder.editText?.let { et ->
+            val start = et.selectionStart.coerceAtLeast(0)
+            et.text?.insert(start, service.textCommit.keyboardLiteral(" "))
+            try { et.setSelection(start + 1) } catch (_: Exception) {}
+        }
+    }
+
     private fun routeKeyPress(key: String, isShifted: Boolean, hardwarePageDirection: Int,
         languageSwitchMode: com.kingzcheung.xime.settings.LanguageSwitchMode?, hardwareEvent: KeyEvent?, mergedKey: Boolean,
-        customSwipe: CustomMergedSwipe?) {
+        customSwipe: CustomMergedSwipe?, migalaSpace: (suspend () -> Boolean)?) {
         // 空键无任何按键语义，且下游 Rime 路由按 key[0] 取码（key.lowercase()[0]），
         // 空串会越界崩溃（2026-09-14 真机实证：滑动手势 commit 值为空时触发）。
         if (key.isEmpty()) return
@@ -1696,7 +1705,7 @@ internal class ImeKeyRouter(private val service: XimeInputMethodService) {
         if (key != "delete" && service.candidateState.value.isDeletionRecovery) dismissDeletionRecovery()
         val manualSpacePick = selectedEnglishCompletion.take(key, hardwareEvent != null)
         // Capture what Space meant at touch time; a later Next tap must not change this queued commit.
-        val spaceSnapshot = service.candidateState.value.takeIf {
+        val capturedSpace = service.candidateState.value.takeIf {
             hardwareEvent == null && key == "space" &&
                 (it.candidates.isNotEmpty() || it.focusedT9AssociationIndex != null) &&
                 it.usesT9CandidateNavigation(service.uiState.value.inputProfile)
@@ -1758,16 +1767,21 @@ internal class ImeKeyRouter(private val service: XimeInputMethodService) {
                 }
                 "space" -> {
                     if (hardwareEvent == null) {
-                        if (hasComposing && candState.candidates.isNotEmpty()) {
-                            val snapshot = spaceSnapshot ?: candState
+                        if (migalaSpace != null) {
+                            postRimeJob("space") {
+                                if (hasPendingCandidateCommit || migalaSpace()) return@postRimeJob
+                                val current = withEditor { service.candidateState.value }
+                                val snapshot = capturedSpace?.takeIf { it.hasSameSelectionSource(current) } ?: current
+                                if ((snapshot.isComposing || snapshot.inputText.isNotEmpty()) && snapshot.candidates.isNotEmpty())
+                                    selectCandidateAsync(snapshot.spaceCandidateIndex(service.uiState.value.inputProfile), snapshot = snapshot)
+                                else withEditor { insertToolPanelSpace() }
+                            }
+                        } else if (hasComposing && candState.candidates.isNotEmpty()) {
+                            val snapshot = capturedSpace ?: candState
                             val index = snapshot.spaceCandidateIndex(service.uiState.value.inputProfile)
                             postRimeJob { selectCandidateAsync(index, snapshot = snapshot) }
                         } else {
-                            ToolPanelEditTextHolder.editText?.let { et ->
-                                val start = et.selectionStart.coerceAtLeast(0)
-                                et.text?.insert(start, service.textCommit.keyboardLiteral(" "))
-                                try { et.setSelection(start + 1) } catch (_: Exception) {}
-                            }
+                            insertToolPanelSpace()
                         }
                         return
                     }
@@ -1867,6 +1881,11 @@ internal class ImeKeyRouter(private val service: XimeInputMethodService) {
                 service.rimeEngine.discardClearUndo()
             }
             if (usesDirectFieldInput && routeDirectFieldKey(key, isShifted, hardwareEvent)) return@command
+            // 短按只在待韵时截走。前一键刚补完整时，等主线程发布新候选再决定空格落点。
+            val spaceSnapshot = if (migalaSpace == null) capturedSpace else {
+                if (migalaSpace()) return@command
+                withEditor { capturedSpace?.takeIf { it.hasSameSelectionSource(service.candidateState.value) } }
+            }
             // 统一辅助码（声调 / 笔画 / 形码）：「辅」、补码时的键先给它；没开辅助码时只比几个字符串。
             if (auxCode.handle(key, hardwareEvent, exactSwipe = customSwipe != null, isShifted = isShifted) { result -> if (result != null) sendTransformedResult(result) }) return@command
             // 双拼也读一次：辅助码开没开（` 送不送进 Rime）跟着方案走，见 [schemeCodeKey]。

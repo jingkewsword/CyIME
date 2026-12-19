@@ -65,13 +65,14 @@ internal fun keyTipGroups(settings: KeyboardInputPreferences): List<KeyTipGroup>
             if (!settings.t9MergeZeroIntoEnter) {
                 add(KeyTip("长按「下一项」", "同按住 Shift，候选换成英文。"))
                 add(KeyTip("从「下一项」拖到候选上松手", "这条候选有英文就上屏英文。"))
-            } else if (settings.cornerSymbolInput) {
-                add(KeyTip("回车${if (settings.reverseSymbolSwipe) "上拉" else "下拉"}", "打 0，打字选词时不接。0 键已去掉，见「九键与 14 键 › 去掉 0 键，回车加高」。",
-                    listOf("九键与 14 键 › 去掉 0 键，回车加高")))
+            }
+            if (settings.t9EnterZeroActive) {
+                add(KeyTip("回车${if (settings.reverseSymbolSwipe) "上拉" else "下拉"}", "打 0，打字选词时不接。",
+                    listOf("九键与 14 键 › 回车滑动输入 0")))
             }
             // 「空格上滑输入 0」开着时（用户 11-22，默认关）写上空格上滑，以及 0 键一直是「→」时没候选能移光标。
             if (settings.t9SpaceSwipeUpZero) {
-                add(KeyTip("空格上滑", "打 0，打字时不接。见「九键与 14 键 › 空格上滑输入 0」。",
+                add(KeyTip(if (settings.t9SpaceZeroSwipesDown) "空格下滑" else "空格上滑", "打 0，打字时不接。见「九键与 14 键 › 空格上滑输入 0」。",
                     listOf("九键与 14 键 › 空格上滑输入 0")))
                 if (!settings.t9MergeZeroIntoEnter) add(KeyTip("没有候选时点「→」", "光标右移一格，左滑左移、右滑右移。"))
             }

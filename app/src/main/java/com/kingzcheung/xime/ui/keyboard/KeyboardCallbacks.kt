@@ -318,6 +318,8 @@ data class T9Callbacks(
     /** T9 候选词变换（hotPath 插件能力）：T9 控制器后台取数后调用，
      *  返回带引擎锚点的插件候选注入列表（text 追加项），null/空 = 不干预。 */
     val onTCandidateTransform: ((RimeProcessResult) -> List<com.kingzcheung.xime.service.T9CandidateInjection>?)? = null,
+    /** 在空格命令内尝试补韵，未消费时仍执行原空格。 */
+    val onMigalaSpaceTap: ((suspend () -> Boolean) -> Unit)? = null,
 )
 
 /** 拼音条编辑、整句编辑、选音节。见 [KeyboardCallbacks]。 */

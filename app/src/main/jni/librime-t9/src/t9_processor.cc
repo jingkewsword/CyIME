@@ -92,6 +92,8 @@ T9Processor::T9Processor(const Ticket& ticket) : Processor(ticket) {
                 has_script_translator, panel_mode);
             bool double_pinyin = false;
             config->GetBool("t9/double_pinyin", &double_pinyin);
+            config->GetBool("t9/migala_digits", &migala_digits_);
+            config->GetBool("t9/migala_zero", &migala_zero_);
             full_pinyin_ = has_script_translator && !double_pinyin;
             double_pinyin_ = has_script_translator && double_pinyin;
             if (double_pinyin_) {
@@ -173,8 +175,16 @@ ProcessResult T9Processor::ProcessKeyEvent(const KeyEvent& key_event) {
         EnterIdle();
     }
 
-    // 数字键 2-9
-    if (ch >= '2' && ch <= '9') {
+    // The dedicated 0 key is a final, not a new syllable or a literal digit.
+    if (migala_zero_ && ch == '0' && !ctx->get_option("ascii_mode")) {
+        const auto tail = input_buffer_.unassigned();
+        return tail.size() % 2 == 1 && tail.back() >= '2' && tail.back() <= '9'
+            ? HandleDigitKey('0') : kAccepted;
+    }
+
+    // 1 is a spelling key on both Migala variants and a separator elsewhere.
+    if ((ch >= '2' && ch <= '9') ||
+        (migala_digits_ && ch == '1' && !ctx->get_option("ascii_mode"))) {
         return HandleDigitKey(static_cast<char>(ch));
     }
 
@@ -858,6 +868,7 @@ bool T9Processor::KeepsLetterConstraint(int pos, char letter) const {
 }
 
 bool T9Processor::FixLetter(char letter) {
+    if (migala_digits_) return false;
     if (letter >= 'A' && letter <= 'Z') letter = static_cast<char>(letter - 'A' + 'a');
     if (letter < 'a' || letter > 'z') return false;
     if (input_buffer_.is_empty() || state_machine_.is_idle()) return false;
@@ -1615,7 +1626,7 @@ void T9Processor::ReplaceFullPinyin(const std::string& pinyin) {
 
 bool T9Processor::ReplaceEditableSuffix(const std::string& pinyin) {
     if (left_panel_mode_ == t9_panel_state::LeftPanelMode::kNone ||
-        !undo_model_.ReplaceEditableSuffix(pinyin)) return false;
+        !undo_model_.ReplaceEditableSuffix(pinyin, migala_digits_, migala_zero_)) return false;
     input_buffer_ = undo_model_.ToBuffer();
     original_digit_sequence_ = input_buffer_.digit_sequence;
     last_commit_digit_sequence_.clear();

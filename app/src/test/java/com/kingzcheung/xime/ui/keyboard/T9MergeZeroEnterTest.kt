@@ -20,7 +20,7 @@ import com.kingzcheung.xime.keyboard.GestureAction
 import com.kingzcheung.xime.rime.T9InputController
 import com.kingzcheung.xime.service.CandidateState
 import com.kingzcheung.xime.settings.KeysConfigHelper
-import com.kingzcheung.xime.ui.settings.t9MergeZeroSubtitle
+import com.kingzcheung.xime.ui.settings.t9EnterZeroSubtitle
 import com.kingzcheung.xime.viewmodel.KeyboardUiState
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -36,7 +36,7 @@ import kotlin.math.abs
 /**
  * 「去掉 0 键，回车加高」（用户 11-15，默认关）：
  * 关着时右边一列照旧是 删除 / 重输 / 0 / 回车；开了只剩 删除 / 重输 / 占两格的回车，
- * 回车点按照旧（含 Ctrl+回车），往角标方向滑打 0；打字选词时、关了「上下滑输入符号」时滑了不打 0。
+ * 回车点按照旧（含 Ctrl+回车），可独立开启滑动输入 0；打字选词时、关了「上下滑输入符号」时滑了不打 0。
  */
 @RunWith(AndroidJUnit4::class)
 @Config(sdk = [34], application = Application::class, qualifiers = "zh-rCN-w400dp-h800dp-xhdpi")
@@ -187,11 +187,25 @@ class T9MergeZeroEnterTest {
         assertEquals(emptyList<String>(), keys)
     }
 
-    @Test fun settingsSubtitleSaysWhatIsLostAndWhereZeroIs() {
-        val normal = t9MergeZeroSubtitle(cornerSymbolInput = true, reverseSymbolSwipe = false)
-        assertTrue(normal.contains("没有「下一项」键"))
-        assertTrue(normal.contains("0 改在回车上下滑输入"))
-        assertTrue(t9MergeZeroSubtitle(true, true).contains("0 改在回车上上滑输入"))
-        assertTrue(t9MergeZeroSubtitle(false, false).contains("0 到数字键盘里打"))
+    @Test fun tallEnterWithoutZeroGesture() {
+        show(KeyboardInputPreferences(t9MergeZeroIntoEnter = true, t9EnterSwipeZero = false))
+        assertFalse(exists("t9-zero-key"))
+        assertTrue(bounds("t9-enter-key").height > bounds("t9-delete-key").height * 1.8f)
+        pullEnter()
+        assertTrue("0" !in keys)
+    }
+
+    @Test fun normalEnterCanTypeZeroAlongsideSpaceSwipe() {
+        show(KeyboardInputPreferences(t9EnterSwipeZero = true, t9SpaceSwipeUpZero = true))
+        assertTrue(exists("t9-zero-key"))
+        assertTrue(abs(bounds("t9-enter-key").height - bounds("t9-delete-key").height) < 2f)
+        pullEnter()
+        assertEquals(listOf("0"), keys)
+    }
+
+    @Test fun settingsSubtitleShowsEffectiveGesture() {
+        assertTrue(t9EnterZeroSubtitle(true, false).contains("下滑打 0"))
+        assertTrue(t9EnterZeroSubtitle(true, true).contains("上滑打 0"))
+        assertTrue(t9EnterZeroSubtitle(false, false).contains("需开启"))
     }
 }
