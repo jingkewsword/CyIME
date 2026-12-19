@@ -4,7 +4,7 @@
 
 ## 本次源码更新
 
-- 离线版版本号为 `1.16.11-jksword.4`（Android versionCode `20261618`）；沿用独立包名 `com.cyletix.cyime.jksword.offline`。
+- 离线版版本号为 `1.16.11-jksword.5`（Android versionCode `20261619`）；沿用独立包名 `com.cyletix.cyime.jksword.offline`。
 - 离线版默认图标为 D1：黄、绿、蓝三片修长的悬浮切面叶，支持 Android 自适应图标；上游普通版和其它可选图标不改动。
 - 本次提交仅含源码和矢量资源，不包含 APK、签名材料或模型文件。
 
