@@ -291,8 +291,9 @@ internal class ImePreeditEditor(private val service: XimeInputMethodService) {
         if (com.kingzcheung.xime.settings.InputProfiles.describe(session.schemaId).scheme !=
             com.kingzcheung.xime.settings.InputScheme.DOUBLE_PINYIN) return caret
         val snapshot = service.rimeEngine.readPinyinEditSnapshot()
-        val reading = snapshot.getOrNull(4).orEmpty().removePrefix(snapshot.getOrNull(3).orEmpty())
-            .removePrefix(session.protectedText).trim()
+        val reading = if (session.showDecodedReading) session.editReading
+            else snapshot.getOrNull(4).orEmpty().removePrefix(snapshot.getOrNull(3).orEmpty())
+                .removePrefix(session.protectedText).trim()
         return com.kingzcheung.xime.rime.snapDoublePinyinCaret(session.text, reading,
             com.kingzcheung.xime.settings.DoublePinyinSchemes.find(session.schemaId), caret, direction)
     }

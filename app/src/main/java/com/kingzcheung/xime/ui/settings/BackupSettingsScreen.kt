@@ -303,7 +303,7 @@ fun BackupSettingsContent(onBack: () -> Unit, onOpenWebDav: () -> Unit = {}) {
                         onCheckedChange = { includeClipboardHistory = it; BackupChoices.setIncludeClipboardHistory(context, it) }
                     )
                     Text(
-                        text = "手机 ZIP 备份总会包含设置、主题、布局、打字统计和固定的剪贴板记录。不含插件、模型、图片和密码。",
+                        text = "手机 ZIP 备份包含设置（含语音模型选择）、主题、布局、打字统计和非敏感的固定及分组剪贴板文本。不含插件、模型文件、剪贴板图片、录音和密码。恢复后若缺少已选模型或另行导入的方案包，请重新安装或导入。",
                         style = MaterialTheme.typography.labelSmall,
                         color = MaterialTheme.colorScheme.outline,
                         modifier = Modifier.padding(start = 16.dp, end = 16.dp, bottom = 16.dp)

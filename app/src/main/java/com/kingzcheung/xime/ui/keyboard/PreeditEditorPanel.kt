@@ -169,7 +169,7 @@ internal fun PreeditEditorBar(
         preedit.removePrefix(session.protectedText)) else shown.text).ifEmpty { " " }
     val displayCaret = decoded?.displayOffset(session.caret) ?: shown.displayOffset(display.displayOffset(session.caret))
     fun rawCaret(offset: Int): Int = decoded?.rawOffset(offset) ?: display.rawOffset(shown.rawOffset(offset))
-    LaunchedEffect(session.caret, code, layout) {
+    LaunchedEffect(session.caret, displayCaret, code, layout) {
         layout?.takeIf { it.layoutInput.text.text == code }?.getCursorRect(displayCaret.coerceIn(0, code.length))?.let {
             if (it.left < scroll.value) scroll.scrollTo(it.left.toInt().coerceAtLeast(0))
             else if (it.right > scroll.value + scroll.viewportSize)
@@ -244,14 +244,14 @@ internal fun PreeditEditorBar(
                                 }
                                 setText { onReplace(it.text); true }
                             }
-                            .pointerInput(code) {
+                            .pointerInput(code, session.text, session.schemaId) {
                                 // 点：靠近音节分界就落在分界上（11-23 用户反馈：分词间隔小，容易点错）；拖：照字走，细调用。
                                 val slop = PreeditTapSlop.toPx()
                                 detectTapGestures { point -> layout?.let {
                                     currentCaret(rawCaret(snapPreeditTap(it, point, slop) { c -> c == '\'' || c == ' ' }))
                                 } }
                             }
-                            .pointerInput(code) {
+                            .pointerInput(code, session.text, session.schemaId) {
                                 detectDragGestures { change, _ ->
                                     change.consume()
                                     layout?.let { currentCaret(rawCaret(it.getOffsetForPosition(change.position))) }
