@@ -3,7 +3,7 @@
 ## 两个独立步骤
 
 1. **JKIME unsigned offline APK** 在选定源码分支的精确提交上构建完整 ARM64 离线包，产出 `jkime-unsigned` artifact。这个工作流不引用签名 Secrets。
-2. **JKIME sign reviewed APK** 由仓库默认分支手动运行，接收构建 run ID、artifact ID、源码完整 SHA、未签名 APK SHA-256、版本名和版本号。它核对来源、版本、离线权限和未签名状态，再等待 `jkime-signing` 环境审批。签名在全新 runner 上完成，不 checkout 源码、不运行 Gradle 或仓库脚本。
+2. **JKIME sign reviewed APK** 由仓库默认分支手动运行，接收构建 run ID、artifact ID、源码完整 SHA、未签名 APK SHA-256、版本名和版本号。它先核对构建与产物来源，等待 `jkime-signing` 环境审批，再核对 APK 哈希、版本、离线权限和未签名状态；通过后才将 Secrets 注入签名步骤。签名在全新 runner 上完成，不 checkout 源码、不运行 Gradle 或仓库脚本。
 
 签名输入必须来自同仓库成功的手动 unsigned 构建；该构建使用的 workflow 文件必须与签名流程所在默认分支的版本一致。精确哈希用于绑定审阅过的产物，来源检查不能代替源码审阅。
 

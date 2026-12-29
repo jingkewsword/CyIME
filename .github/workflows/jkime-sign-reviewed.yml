@@ -80,7 +80,8 @@ jobs:
               [i.source_sha, context.sha].map(ref =>
                 github.rest.repos.getContent({ ...repo, path, ref }))
             );
-            if (sourceWorkflow.data.sha !== approvedWorkflow.data.sha)
+            if (sourceWorkflow.data.type !== 'file' || approvedWorkflow.data.type !== 'file' ||
+                sourceWorkflow.data.sha !== approvedWorkflow.data.sha)
               throw new Error('Unsigned build workflow differs from the approved default-branch version');
             await core.summary.addHeading('Signing review')
               .addTable([
