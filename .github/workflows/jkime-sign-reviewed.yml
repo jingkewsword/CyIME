@@ -1,0 +1,203 @@
+name: JKIME sign reviewed APK
+
+on:
+  workflow_dispatch:
+    inputs:
+      build_run_id:
+        description: Successful JKIME unsigned workflow run ID
+        required: true
+        type: string
+      artifact_id:
+        description: Immutable jkime-unsigned artifact ID from that run
+        required: true
+        type: string
+      source_sha:
+        description: Reviewed source commit (full 40-character SHA)
+        required: true
+        type: string
+      apk_sha256:
+        description: Reviewed unsigned APK SHA-256 (64 lowercase hex characters)
+        required: true
+        type: string
+      version_name:
+        description: Expected versionName (for example 1.16.14-jksword.6)
+        required: true
+        type: string
+      version_code:
+        description: Expected versionCode (for example 20261666)
+        required: true
+        type: string
+
+permissions: {}
+
+concurrency:
+  group: jkime-signing
+  cancel-in-progress: false
+
+jobs:
+  provenance:
+    if: github.repository == 'jingkewsword/CyIME' && github.ref == format('refs/heads/{0}', github.event.repository.default_branch)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      actions: read
+      contents: read
+    steps:
+      - name: Verify the build and artifact provenance
+        uses: actions/github-script@60a0d83039c74a4aee543508d2ffcb1c3799cdea # v7.0.1
+        with:
+          script: |
+            const i = context.payload.inputs;
+            const requireMatch = (value, regex) => {
+              if (!regex.test(value || '')) throw new Error('Invalid dispatch input');
+            };
+            for (const key of ['build_run_id', 'artifact_id', 'version_code'])
+              requireMatch(i[key], /^[1-9][0-9]{0,14}$/);
+            requireMatch(i.source_sha, /^[0-9a-f]{40}$/);
+            requireMatch(i.apk_sha256, /^[0-9a-f]{64}$/);
+            requireMatch(i.version_name, /^[0-9]+\.[0-9]+\.[0-9]+-jksword\.[0-9]+$/);
+            const repo = context.repo;
+            const { data: run } = await github.rest.actions.getWorkflowRun({
+              ...repo, run_id: Number(i.build_run_id)
+            });
+            const path = '.github/workflows/jkime-build-unsigned.yml';
+            const { data: wf } = await github.rest.actions.getWorkflow({
+              ...repo, workflow_id: 'jkime-build-unsigned.yml'
+            });
+            if (run.workflow_id !== wf.id || run.event !== 'workflow_dispatch' ||
+                run.status !== 'completed' || run.conclusion !== 'success' ||
+                run.head_sha !== i.source_sha ||
+                run.head_repository?.full_name !== context.payload.repository.full_name)
+              throw new Error('Build is not the successful reviewed manual build');
+            const { data: artifact } = await github.rest.actions.getArtifact({
+              ...repo, artifact_id: Number(i.artifact_id)
+            });
+            if (artifact.expired || artifact.name !== 'jkime-unsigned' ||
+                artifact.workflow_run?.id !== run.id ||
+                artifact.workflow_run?.head_sha !== i.source_sha)
+              throw new Error('Artifact does not belong to the reviewed build');
+            const [sourceWorkflow, approvedWorkflow] = await Promise.all(
+              [i.source_sha, context.sha].map(ref =>
+                github.rest.repos.getContent({ ...repo, path, ref }))
+            );
+            if (sourceWorkflow.data.sha !== approvedWorkflow.data.sha)
+              throw new Error('Unsigned build workflow differs from the approved default-branch version');
+            await core.summary.addHeading('Signing review')
+              .addTable([
+                ['Source commit', i.source_sha],
+                ['Build run', i.build_run_id],
+                ['Artifact ID', i.artifact_id],
+                ['Unsigned SHA-256', i.apk_sha256],
+                ['Version', i.version_name + ' / ' + i.version_code]
+              ]).write();
+
+  sign:
+    needs: provenance
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    environment: jkime-signing
+    permissions:
+      actions: read
+    env:
+      APK_SHA256: ${{ inputs.apk_sha256 }}
+      EXPECTED_VERSION_NAME: ${{ inputs.version_name }}
+      EXPECTED_VERSION_CODE: ${{ inputs.version_code }}
+      EXPECTED_CERT_SHA256: ${{ vars.JKIME_SIGNING_CERT_SHA256 }}
+    steps:
+      - name: Download only the reviewed artifact
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          artifact-ids: ${{ inputs.artifact_id }}
+          run-id: ${{ inputs.build_run_id }}
+          github-token: ${{ github.token }}
+          path: incoming
+          merge-multiple: true
+      - name: Verify package identity before loading secrets
+        shell: bash
+        run: |
+          set -euo pipefail
+          tools="$ANDROID_HOME/build-tools/36.0.0"
+          test -x "$tools/apksigner"
+          test -x "$tools/aapt"
+          test -x "$tools/zipalign"
+          [[ "$EXPECTED_CERT_SHA256" =~ ^[0-9a-f]{64}$ ]] || { echo "Configure the public certificate fingerprint"; exit 1; }
+          printf '%s  incoming/jkime-unsigned.apk\n' "$APK_SHA256" | sha256sum --check --status
+          "$tools/aapt" dump badging incoming/jkime-unsigned.apk > "$RUNNER_TEMP/jkime-badging.txt"
+          python3 - <<'PY'
+          from pathlib import Path
+          import os, re
+          text = Path(os.environ["RUNNER_TEMP"], "jkime-badging.txt").read_text()
+          match = re.search(r"^package: name='([^']+)' versionCode='([^']+)' versionName='([^']+)'", text, re.M)
+          if not match or match.groups() != (
+              "com.cyletix.cyime.jksword.offline",
+              os.environ["EXPECTED_VERSION_CODE"], os.environ["EXPECTED_VERSION_NAME"]
+          ):
+              raise SystemExit("APK package/version does not match the approved offline build")
+          if "android.permission.INTERNET" in text or "application-debuggable" in text:
+              raise SystemExit("APK must be a non-debuggable offline build without INTERNET")
+          PY
+          if "$tools/apksigner" verify incoming/jkime-unsigned.apk >/dev/null 2>&1; then
+            echo "Expected an unsigned APK"; exit 1
+          fi
+          "$tools/zipalign" -c -P 16 4 incoming/jkime-unsigned.apk
+      - name: Sign with the protected environment key
+        shell: bash
+        env:
+          KEYSTORE_BASE64: ${{ secrets.JKIME_KEYSTORE_BASE64 }}
+          STORE_PASSWORD: ${{ secrets.JKIME_STORE_PASSWORD }}
+          KEY_PASSWORD: ${{ secrets.JKIME_KEY_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.JKIME_KEY_ALIAS }}
+        run: |
+          set -euo pipefail
+          set +x
+          umask 077
+          : "${KEYSTORE_BASE64:?Missing signing secret}"
+          : "${STORE_PASSWORD:?Missing signing secret}"
+          : "${KEY_PASSWORD:?Missing signing secret}"
+          : "${KEY_ALIAS:?Missing signing secret}"
+          private_dir="$(mktemp -d "$RUNNER_TEMP/jkime-sign.XXXXXX")"
+          trap 'rm -rf -- "$private_dir"' EXIT
+          printf '%s' "$KEYSTORE_BASE64" | base64 --decode > "$private_dir/key.jks"
+          unset KEYSTORE_BASE64
+          keytool -exportcert -keystore "$private_dir/key.jks" -alias "$KEY_ALIAS" \
+            -storepass:env STORE_PASSWORD -file "$private_dir/cert.der" >"$private_dir/keytool.log" 2>&1 \
+            || { echo "Unable to open the signing identity; verify environment secrets"; exit 1; }
+          actual_cert="$(sha256sum "$private_dir/cert.der" | cut -d' ' -f1)"
+          test "$actual_cert" = "$EXPECTED_CERT_SHA256" \
+            || { echo "Signing certificate does not match the configured fingerprint"; exit 1; }
+          mkdir -p signed-delivery
+          "$ANDROID_HOME/build-tools/36.0.0/apksigner" sign \
+            --ks "$private_dir/key.jks" --ks-key-alias "$KEY_ALIAS" \
+            --ks-pass env:STORE_PASSWORD --key-pass env:KEY_PASSWORD \
+            --v1-signing-enabled true --v2-signing-enabled true --v4-signing-enabled false \
+            --out signed-delivery/jkime-signed.apk incoming/jkime-unsigned.apk \
+            >"$private_dir/sign.log" 2>&1 \
+            || { echo "APK signing failed; no output will be uploaded"; exit 1; }
+      - name: Verify the signed output
+        shell: bash
+        run: |
+          set -euo pipefail
+          "$ANDROID_HOME/build-tools/36.0.0/apksigner" verify --verbose --print-certs \
+            signed-delivery/jkime-signed.apk > "$RUNNER_TEMP/jkime-verify.txt"
+          python3 - <<'PY'
+          from pathlib import Path
+          import os, re
+          text = Path(os.environ["RUNNER_TEMP"], "jkime-verify.txt").read_text()
+          fingerprints = re.findall(r"certificate SHA-256 digest: ([0-9a-f]+)", text)
+          if fingerprints != [os.environ["EXPECTED_CERT_SHA256"]]:
+              raise SystemExit("Signed APK certificate mismatch")
+          PY
+          "$ANDROID_HOME/build-tools/36.0.0/zipalign" -c -P 16 4 signed-delivery/jkime-signed.apk
+          (cd signed-delivery && sha256sum jkime-signed.apk > SHA256SUMS)
+          echo "Signature, expected certificate and alignment verified." >> "$GITHUB_STEP_SUMMARY"
+          cat signed-delivery/SHA256SUMS >> "$GITHUB_STEP_SUMMARY"
+      - name: Upload the verified signed APK
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: jkime-signed-${{ github.run_id }}
+          path: |
+            signed-delivery/jkime-signed.apk
+            signed-delivery/SHA256SUMS
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 7
