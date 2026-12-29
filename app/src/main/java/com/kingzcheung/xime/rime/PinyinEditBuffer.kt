@@ -108,7 +108,7 @@ internal object PinyinEditBuffer {
         session.isT9 && session.schemaId == com.kingzcheung.xime.settings.MigalaNineKey.SPACE_ID &&
             migalaPendingInitialKey(
                 session.text.take(session.caret.coerceIn(0, session.text.length)).substringAfterLast('\'')
-                    .filterNot(Char::isWhitespace)
+                    .filterNot(Char::isWhitespace).takeLastWhile { it in '0'..'9' }
             ) != null
 
     fun isT9Digit(c: Char, schemaId: String?): Boolean = c in '2'..'9' ||

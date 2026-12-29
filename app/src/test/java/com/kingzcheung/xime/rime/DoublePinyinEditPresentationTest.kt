@@ -90,6 +90,17 @@ class DoublePinyinEditPresentationTest {
             editT9Keys(raw, raw.length, "delete", preservePhysicalKeys = true))
     }
 
+    @Test fun spaceZeroRecognizesAPendingFinalAfterALockedReadingCode() {
+        val locked = MigalaNineKey.byPinyin.getValue("dong").spelling
+        fun editing(raw: String, caret: Int = raw.length) = PinyinEditSession(
+            1, MigalaNineKey.SPACE_ID, raw, "", "", raw, caret, true)
+        assertTrue(PinyinEditBuffer.migalaSpaceIsFinalAtCaret(editing(locked + "5")))
+        assertTrue(PinyinEditBuffer.migalaSpaceIsFinalAtCaret(editing(locked + "'5")))
+        assertFalse(PinyinEditBuffer.migalaSpaceIsFinalAtCaret(editing(locked)))
+        assertFalse(PinyinEditBuffer.migalaSpaceIsFinalAtCaret(editing(locked + "50")))
+        assertFalse(PinyinEditBuffer.migalaSpaceIsFinalAtCaret(editing(locked + "5", locked.length)))
+    }
+
     @Test fun everyMigalaSyllableValidatesAgainstItsVariantAndKeepsEndpoints() {
         for (schema in variants) {
             val entries = if (MigalaNineKey.usesZero(schema)) MigalaNineKey.tenEntries else MigalaNineKey.entries
