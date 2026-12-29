@@ -131,7 +131,7 @@ class SpaceVoiceHoldHintTest {
     private val lock = SpaceVoiceLockState()
 
     /** 240×164dp 的「键区」，空格在最下面 64dp；锁按钮那一层铺满键区，两把锁在左右上角、取消按钮在中间。 */
-    private fun setKeyWithBar(swipeCancel: Boolean, micStarts: Boolean = true) {
+    private fun setKeyWithBar(swipeCancel: Boolean, micStarts: Boolean = true, onZero: (() -> Unit)? = null) {
         rule.setContent {
             CompositionLocalProvider(
                 LocalKeyboardInputPreferences provides KeyboardInputPreferences(spaceHold = SpaceHoldAction.VOICE_TOGGLE,
@@ -148,7 +148,7 @@ class SpaceVoiceHoldHintTest {
                         Box(Modifier.size(240.dp, 100.dp).testTag("keys"))
                         Box(Modifier.size(240.dp, 64.dp)) {
                             SpaceKeyButton(onClick = {}, backgroundColor = Color.White, textColor = Color.Black,
-                                modifier = Modifier.testTag("space"))
+                                onSwipeUp = onZero, modifier = Modifier.testTag("space"))
                         }
                     }
                     SpaceVoiceLockLayer(lock, Color.Blue, Color.White, Modifier.matchParentSize())
@@ -218,12 +218,14 @@ class SpaceVoiceHoldHintTest {
     }
 
     @Test fun `straight up past the line still cancels`() {
-        setKeyWithBar(swipeCancel = true)
+        var zeros = 0
+        setKeyWithBar(swipeCancel = true, onZero = { zeros++ })
         holdAndSlide { androidx.compose.ui.geometry.Offset(centerX, -height * 1.3f) }
         assertEquals(state(), listOf("松手取消"), hint())
         rule.onNodeWithTag("space").performTouchInput { up() }
         settle()
         assertTrue("straight up past the line cancels\n${state()}", cancelled && !listening && !lock.locked)
+        assertEquals(0, zeros)
     }
 
     // 用户 11-22：右上一把锁不对称，左右各一把、中间取消。

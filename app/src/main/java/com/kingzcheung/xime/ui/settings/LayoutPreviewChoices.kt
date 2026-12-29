@@ -109,6 +109,8 @@ internal fun LayoutPreviewChoices(
     unavailableIds: Set<String> = emptySet(),
     /** 灰卡片上写的原因（[InputProfileSelection.unavailableNotes]），键是布局 ID。 */
     unavailableNotes: Map<String, String> = emptyMap(),
+    /** 键盘切换面板可给某一布局指定首选方案，缩略图本身不变。 */
+    boundSchemeLabels: Map<String, String> = emptyMap(),
     onSelect: (String) -> Unit,
 ) {
     val revision by KeysConfigHelper.configVersion.collectAsState()
@@ -149,7 +151,8 @@ internal fun LayoutPreviewChoices(
                     Box(Modifier.choiceRowSlideIn(scroll)) {
                     PreviewChoiceCard(layout.displayName, chosen, width, previewHeight,
                         containerColor, contentColor, accentColor, "$itemTagPrefix${layout.id}", { scroll.picked(); onSelect(layout.id) },
-                        unavailable = layout.id in unavailableIds, note = unavailableNotes[layout.id]) {
+                        unavailable = layout.id in unavailableIds, note = unavailableNotes[layout.id],
+                        boundScheme = boundSchemeLabels[layout.id]) {
                                 if (rows.isEmpty()) Icon(Icons.Outlined.Keyboard, "${layout.displayName}布局", tint = contentColor)
                                 else MiniatureKeyboard(rows, layout.kind in setOf(LayoutKind.ALPHABETIC, LayoutKind.MERGED, LayoutKind.ZHUYIN),
                                     contentColor, Modifier.testTag("layout-preview:${layout.id}"), fillKeys = !containerColor.isNearBlack(),
@@ -178,6 +181,7 @@ internal fun PreviewChoiceCard(label: String, chosen: Boolean, width: Dp, previe
     onSelect: () -> Unit, isAction: Boolean = false, unavailable: Boolean = false,
     /** 灰卡片的原因：写在缩略图上，字不跟着变淡；缩略图和名字照旧变淡。 */
     note: String? = null,
+    boundScheme: String? = null,
     preview: @Composable BoxScope.() -> Unit) {
     // 同方案卡片：键盘里开着液态玻璃时，没选中的卡片用细亮边代替灰描边。
     val liquid = !chosen && com.kingzcheung.xime.ui.theme.LiquidGlass.surfacesOn()
@@ -185,6 +189,7 @@ internal fun PreviewChoiceCard(label: String, chosen: Boolean, width: Dp, previe
     Surface(modifier = when {
             explained -> Modifier.semantics { stateDescription = note!!.replace("\n", "，") }
             unavailable -> Modifier.alpha(.4f).semantics { stateDescription = "没有当前方案" }
+            boundScheme != null -> Modifier.semantics { stateDescription = "已绑定 $boundScheme" }
             else -> Modifier
         },
         shape = RoundedCornerShape(14.dp), color = containerColor,
@@ -197,6 +202,8 @@ internal fun PreviewChoiceCard(label: String, chosen: Boolean, width: Dp, previe
                     Box(Modifier.fillMaxSize().alpha(.25f), contentAlignment = Alignment.Center) { preview() }
                     UnavailableNote(note!!, contentColor, Modifier.testTag("$tag:note"))
                 } else preview()
+                if (boundScheme != null) Text("已绑定", Modifier.align(Alignment.TopStart).testTag("$tag:bound"),
+                    color = accentColor, style = MaterialTheme.typography.labelSmall)
                 if (chosen) Icon(Icons.Default.CheckCircle, "已选中", Modifier.align(Alignment.TopEnd).size(14.dp), tint = accentColor)
             }
             HorizontalDivider(Modifier.testTag("$tag:divider"), color = contentColor.copy(alpha = .22f))

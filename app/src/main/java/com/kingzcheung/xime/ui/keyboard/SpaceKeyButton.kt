@@ -91,6 +91,8 @@ fun SpaceKeyButton(
     verticalLabel: Boolean = false,
     /** 测试标记名；默认沿用 "space-key"，双空格布局可传入独立标记区分左右。 */
     testTagName: String = "space-key",
+    /** 仅点按（包括按键顺序提前结算）；长按连发始终走 onClick。 */
+    onShortTap: (() -> Unit)? = null,
 ) {
     val settings = LocalKeyboardInputPreferences.current
     val actions = LocalKeyboardInputActions.current
@@ -119,6 +121,7 @@ fun SpaceKeyButton(
     // 这个空格自己在根里的范围：开始按住说话时才交给锁（别的布局里也有空格，平时不去改共用的那一份）。
     var spaceBounds by remember { mutableStateOf(androidx.compose.ui.geometry.Rect.Zero) }
     val currentClick by rememberUpdatedState(onClick)
+    val currentTap by rememberUpdatedState(onShortTap ?: onClick)
     val currentPress by rememberUpdatedState(onPress)
     val currentRelease by rememberUpdatedState(keyReleaseOrShared(onRelease, onPress != null))
     val currentSwipeUp by rememberUpdatedState(onSwipeUp)
@@ -305,7 +308,7 @@ fun SpaceKeyButton(
                             timer.cancel()
                             com.kingzcheung.xime.stats.TouchStats.count(com.kingzcheung.xime.stats.TouchStatsData.Count.EARLY_SPACE)
                             gapLightTrigger.tap()
-                            currentClick()
+                            currentTap()
                         }
                     }
                     try {
@@ -403,7 +406,7 @@ fun SpaceKeyButton(
                                     swipeUp()
                                 } else if (!held && !movedBeforeHold && !guarded) {
                                     gapLightTrigger.tap()
-                                    currentClick()
+                                    currentTap()
                                 }
                                 break
                             }

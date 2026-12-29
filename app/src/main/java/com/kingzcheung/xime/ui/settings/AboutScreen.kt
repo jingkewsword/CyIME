@@ -1,5 +1,6 @@
 package com.kingzcheung.xime.ui.settings
 
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -62,11 +63,14 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalUriHandler
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.kingzcheung.xime.BuildConfig
+import com.kingzcheung.xime.R
 import com.kingzcheung.xime.settings.SettingsPreferences
 import com.kingzcheung.xime.ui.theme.MaterialLevel
 import com.kingzcheung.xime.ui.theme.VisualStyles
@@ -154,6 +158,12 @@ object AppInfo {
     )
 }
 
+private val isJkswordOffline: Boolean
+    get() = BuildConfig.BUILD_TYPE == "offline" &&
+        BuildConfig.APPLICATION_ID == "com.cyletix.cyime.jksword.offline"
+
+private const val JKSWORD_REPO = "https://github.com/jingkewsword/CyIME"
+
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun AboutContent(
@@ -216,15 +226,30 @@ fun AboutContent(
                             .padding(16.dp),
                         horizontalAlignment = Alignment.CenterHorizontally
                     ) {
+                        if (isJkswordOffline) {
+                            Box(
+                                Modifier.size(64.dp).clip(RoundedCornerShape(16.dp))
+                                    .background(Color(0xFF102B31))
+                            ) {
+                                Image(
+                                    painter = painterResource(R.drawable.cyime_mark_facet),
+                                    contentDescription = null,
+                                    modifier = Modifier.fillMaxSize()
+                                )
+                            }
+                            Spacer(Modifier.height(8.dp))
+                        }
                         Text(
-                            text = "CyIME",
+                            text = if (isJkswordOffline) "JKSwordIME" else "CyIME",
                             fontSize = 28.sp,
                             fontWeight = FontWeight.Bold,
                             color = MaterialTheme.colorScheme.primary
                         )
                         Spacer(modifier = Modifier.height(4.dp))
                         Text(
-                            text = "Cyletix 维护开发的开源输入法。支持全拼、双拼、九键、十四键与自建合并键，以及五笔、仓颉、注音、日语、英文与拆字；提供本地手写、滑行输入、离线语音识别、拍照识字与实时字幕。核心打字与本地模型完全离线运行，在线语音、文本校正、翻译、剪贴板跨设备同步与更新检查仅在主动开启或触发时联网。基于 Rime 引擎，遵循 GNU GPLv3 开源协议。",
+                            text = if (isJkswordOffline) {
+                                "JKSwordIME 是 jingkewsword 基于 Cyletix 的 CyIME 制作的个人离线修改版，沿用 Rime 输入引擎。它不是 Cyletix 发布或签名的原版，可与原版同时安装。本分支适配了九键米旮旯三双拼；本地听写和候选重排是 CyIME 原有功能，完整离线包预装所需模型，无需联网。GPLv3 与第三方许可见下方。"
+                            } else "Cyletix 维护开发的开源输入法。支持全拼、双拼、九键、十四键与自建合并键，以及五笔、仓颉、注音、日语、英文与拆字；提供本地手写、滑行输入、离线语音识别、拍照识字与实时字幕。核心打字与本地模型完全离线运行，在线语音、文本校正、翻译、剪贴板跨设备同步与更新检查仅在主动开启或触发时联网。基于 Rime 引擎，遵循 GNU GPLv3 开源协议。",
                             fontSize = 13.sp,
                             lineHeight = 19.sp,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
@@ -246,7 +271,11 @@ fun AboutContent(
                             modifier = Modifier
                                 .fillMaxWidth()
                                 // 国内打开魔搭上的同一份安装包，海外打开 GitHub 发布页。
-                                .clickable { uriHandler.openUri(AppUpdateCatalog.releasesPage(DownloadMirrors.prefersDomestic(context))) },
+                                .clickable {
+                                    val page = if (isJkswordOffline) "$JKSWORD_REPO/releases"
+                                        else AppUpdateCatalog.releasesPage(DownloadMirrors.prefersDomestic(context))
+                                    uriHandler.openUri(page)
+                                },
                             horizontalArrangement = Arrangement.Center,
                             verticalAlignment = Alignment.CenterVertically
                         ) {
@@ -258,7 +287,7 @@ fun AboutContent(
                             )
                             Spacer(modifier = Modifier.width(4.dp))
                             Text(
-                                text = "查看最新版本",
+                                text = if (isJkswordOffline) "在浏览器查看本分支发布" else "查看最新版本",
                                 fontSize = 14.sp,
                                 color = MaterialTheme.colorScheme.primary
                             )
@@ -270,8 +299,8 @@ fun AboutContent(
                 AboutSettingsRow(
                     icon = Icons.TwoTone.Code,
                     title = "开源仓库",
-                    subtitle = "github.com/Cyletix/CyIME",
-                    onClick = { uriHandler.openUri("https://github.com/Cyletix/CyIME") },
+                    subtitle = if (isJkswordOffline) "github.com/jingkewsword/CyIME" else "github.com/Cyletix/CyIME",
+                    onClick = { uriHandler.openUri(if (isJkswordOffline) JKSWORD_REPO else "https://github.com/Cyletix/CyIME") },
                     trailing = {
                         Icon(
                             imageVector = Icons.AutoMirrored.Filled.OpenInNew,
@@ -288,9 +317,9 @@ fun AboutContent(
                 )
                 AboutSettingsRow(
                     icon = Icons.TwoTone.BugReport,
-                    title = "GitHub Issues",
-                    subtitle = "公开缺陷追踪与功能建议",
-                    onClick = { uriHandler.openUri("https://github.com/Cyletix/CyIME/issues") },
+                    title = if (isJkswordOffline) "本分支反馈" else "GitHub Issues",
+                    subtitle = if (isJkswordOffline) "打开 GitHub 项目页" else "公开缺陷追踪与功能建议",
+                    onClick = { uriHandler.openUri(if (isJkswordOffline) JKSWORD_REPO else "https://github.com/Cyletix/CyIME/issues") },
                     trailing = {
                         Icon(
                             imageVector = Icons.AutoMirrored.Filled.OpenInNew,
@@ -307,7 +336,7 @@ fun AboutContent(
                 )
                 AboutSettingsRow(
                     icon = Icons.TwoTone.PersonOutline,
-                    title = "开发者主页",
+                    title = if (isJkswordOffline) "原项目作者" else "开发者主页",
                     subtitle = "Cyletix · github.com/Cyletix",
                     onClick = { uriHandler.openUri("https://github.com/Cyletix") },
                     trailing = {
@@ -321,7 +350,7 @@ fun AboutContent(
                 )
             }
 
-            AppUpdateSection()
+            if (!isJkswordOffline) AppUpdateSection()
 
             SettingsSection(title = "更新与诊断") {
                 AboutSettingsRow(
@@ -338,8 +367,10 @@ fun AboutContent(
                 AboutSettingsRow(
                     icon = Icons.TwoTone.Feedback,
                     title = "问题反馈",
-                    subtitle = "提交 GitHub Issue 或导出脱敏诊断包",
-                    onClick = onNavigateToFeedback
+                    subtitle = if (isJkswordOffline) "在浏览器向本分支反馈" else "提交 GitHub Issue 或导出脱敏诊断包",
+                    onClick = if (isJkswordOffline) {
+                        { uriHandler.openUri(JKSWORD_REPO) }
+                    } else onNavigateToFeedback
                 )
                 HorizontalDivider(
                     modifier = Modifier.padding(start = 56.dp),
@@ -371,8 +402,8 @@ fun AboutContent(
                 AboutSettingsRow(
                     icon = Icons.TwoTone.Description,
                     title = "使用文档",
-                    subtitle = "查看在线功能说明与常见问题",
-                    onClick = { uriHandler.openUri("https://github.com/Cyletix/CyIME/blob/main/docs/usage.md") },
+                    subtitle = if (isJkswordOffline) "查看本分支、离线安装与模型说明" else "查看在线功能说明与常见问题",
+                    onClick = { uriHandler.openUri(if (isJkswordOffline) JKSWORD_REPO else "https://github.com/Cyletix/CyIME/blob/main/docs/usage.md") },
                     trailing = {
                         Icon(
                             imageVector = Icons.AutoMirrored.Filled.OpenInNew,
@@ -406,7 +437,7 @@ fun AboutContent(
                 AboutSettingsRow(
                     icon = Icons.TwoTone.PrivacyTip,
                     title = "隐私策略",
-                    subtitle = "本地处理边界、可选联网功能与数据同步说明",
+                    subtitle = if (isJkswordOffline) "本地处理与离线导入说明" else "本地处理边界、可选联网功能与数据同步说明",
                     onClick = onNavigateToPrivacy
                 )
                 HorizontalDivider(
@@ -603,7 +634,7 @@ fun PrivacyPolicyContent(
                             .padding(16.dp)
                     ) {
                         Text(
-                            text = "CyIME 隐私策略",
+                            text = if (isJkswordOffline) "JKSwordIME 离线版隐私说明" else "CyIME 隐私策略",
                             fontSize = 18.sp,
                             fontWeight = FontWeight.Bold
                         )
@@ -611,36 +642,49 @@ fun PrivacyPolicyContent(
 
                         PrivacySection(
                             title = "本地处理与存储",
-                            content = "日常打字、词库、个人调频、手写识别、滑行输入、离线语音识别与拍照识字均在设备本地运行。设置、用户词库、短语与剪贴板历史默认仅保存在本机，备份文件仅导出至您手动选择的路径。您可随时在「存储空间」中查看并按项清理本地数据。"
+                            content = if (isJkswordOffline) {
+                                "打字、候选重排和离线听写在设备端处理。应用数据保存在本机；Android 系统备份功能不由本应用控制，可能随系统备份部分设置和用户数据。您可手动导出备份，或在「存储空间」清理数据。"
+                            } else "日常打字、词库、个人调频、手写识别、滑行输入、离线语音识别与拍照识字均在设备本地运行。设置、用户词库、短语与剪贴板历史默认仅保存在本机，备份文件仅导出至您手动选择的路径。您可随时在「存储空间」中查看并按项清理本地数据。"
                         )
 
-                        PrivacySection(
-                            title = "可选联网服务",
-                            content = "网络权限仅用于下载输入方案与离线模型、检查与下载应用更新，以及您主动开启的联网功能。启用在线语音识别、语音 AI 文本校正或在线翻译时，相应的音频或待处理文本会发往您所配置的服务接口，其数据处理遵循对应服务商的隐私政策；未开启时不会外传任何输入音频或文本。"
-                        )
+                        if (isJkswordOffline) {
+                            PrivacySection(
+                                title = "联网与更新",
+                                content = "本应用未申请 INTERNET 权限，Android 不允许本应用联网。应用和模型不自动检查更新；可手动安装 APK、从本地文件导入模型。若您点开项目链接，由外部浏览器联网；手动分享文件由您选择接收方。"
+                            )
+                            PrivacySection(
+                                title = "开源与署名",
+                                content = "JKSwordIME 是 Cyletix 的 CyIME 的非官方修改版，遵循 GNU GPLv3。上游及第三方许可与鸣谢仍保留；本分支问题请向 jingkewsword 反馈。"
+                            )
+                        } else {
+                            PrivacySection(
+                                title = "可选联网服务",
+                                content = "网络权限仅用于下载输入方案与离线模型、检查与下载应用更新，以及您主动开启的联网功能。启用在线语音识别、语音 AI 文本校正或在线翻译时，相应的音频或待处理文本会发往您所配置的服务接口，其数据处理遵循对应服务商的隐私政策；未开启时不会外传任何输入音频或文本。"
+                            )
 
-                        PrivacySection(
-                            title = "剪贴板与跨设备同步",
-                            content = "剪贴板历史默认仅存于本机，密码与验证码等敏感记录按设置自动遮罩或定时清理。仅当您主动配置剪贴板同步时，数据才会在局域网配对设备间通过 TLS 加密直传，或经端到端加密后同步至您自行配置的 WebDAV 服务器，不经过任何第三方中转服务。"
-                        )
+                            PrivacySection(
+                                title = "剪贴板与跨设备同步",
+                                content = "剪贴板历史默认仅存于本机，密码与验证码等敏感记录按设置自动遮罩或定时清理。仅当您主动配置剪贴板同步时，数据才会在局域网配对设备间通过 TLS 加密直传，或经端到端加密后同步至您自行配置的 WebDAV 服务器，不经过任何第三方中转服务。"
+                            )
 
-                        PrivacySection(
-                            title = "更新检查与下载源",
-                            content = "仅当您点击「检查更新」或开启「自动检查更新」「自动更新模型」时，应用才会向 GitHub 或魔搭社区（ModelScope）查询版本号并下载对应安装包或模型文件，查询过程不包含任何个人输入内容。"
-                        )
+                            PrivacySection(
+                                title = "更新检查与下载源",
+                                content = "仅当您点击「检查更新」或开启「自动检查更新」「自动更新模型」时，应用才会向 GitHub 或魔搭社区（ModelScope）查询版本号并下载对应安装包或模型文件，查询过程不包含任何个人输入内容。"
+                            )
 
-                        PrivacySection(
-                            title = "诊断反馈与自愿贡献",
-                            content = "「问题反馈」与「记录日志」仅在您手动开启时记录运行状态，按键与输入正文在落盘前即做脱敏替换；日志默认仅存于本机，只有在您主动分享诊断文件或跳转提交 GitHub Issue 时才会对外发出。「手写贡献」「贡献滑行轨迹」「贡献词库」与「错词反馈」均默认关闭，仅在您明确勾选条目或同意 CC0 1.0 协议后上传所选样本，日常输入原文绝不自动上传。"
-                        )
+                            PrivacySection(
+                                title = "诊断反馈与自愿贡献",
+                                content = "「问题反馈」与「记录日志」仅在您手动开启时记录运行状态，按键与输入正文在落盘前即做脱敏替换；日志默认仅存于本机，只有在您主动分享诊断文件或跳转提交 GitHub Issue 时才会对外发出。「手写贡献」「贡献滑行轨迹」「贡献词库」与「错词反馈」均默认关闭，仅在您明确勾选条目或同意 CC0 1.0 协议后上传所选样本，日常输入原文绝不自动上传。"
+                            )
 
-                        PrivacySection(
-                            title = "开源可审计",
-                            content = "CyIME 基于 GNU GPLv3 协议开源，完整源代码公开于 GitHub，任何人均可通过源码核验上述本地存储与网络传输行为。"
-                        )
+                            PrivacySection(
+                                title = "开源可审计",
+                                content = "CyIME 基于 GNU GPLv3 协议开源，完整源代码公开于 GitHub，任何人均可通过源码核验上述本地存储与网络传输行为。"
+                            )
+                        }
 
                         Spacer(modifier = Modifier.height(16.dp))
-                        Text(
+                        if (!isJkswordOffline) Text(
                             text = "更新日期：2026年12月10日",
                             fontSize = 12.sp,
                             color = MaterialTheme.colorScheme.onSurfaceVariant

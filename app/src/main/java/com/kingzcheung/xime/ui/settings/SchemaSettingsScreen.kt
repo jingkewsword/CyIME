@@ -9,6 +9,8 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.Row
@@ -91,6 +93,9 @@ import com.kingzcheung.xime.settings.SchemaSource
 import com.kingzcheung.xime.settings.SchemaUninstallImpact
 import com.kingzcheung.xime.settings.SettingsPreferences
 import com.kingzcheung.xime.settings.InputLanguage
+import com.kingzcheung.xime.settings.InputLayout
+import com.kingzcheung.xime.settings.LayoutKind
+import com.kingzcheung.xime.settings.MigalaNineKey
 import com.kingzcheung.xime.settings.LanguagePreferences
 import com.kingzcheung.xime.settings.InputModes
 import com.kingzcheung.xime.settings.SchemaInfo
@@ -103,7 +108,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
-@OptIn(ExperimentalMaterial3Api::class)
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
 fun SchemaSettingsContent(
     onBack: () -> Unit,
@@ -434,6 +439,7 @@ fun SchemaSettingsContent(
                 matchesFilter(id, schema)
             }
             // 和词库、布局管理同一套：顶部搜索 + 来源筛选，分组列表干净无杂乱版本号与裸按钮。
+            var availableLayout by rememberSaveable { mutableStateOf(AvailableSchemaLayout.ALL) }
             LazyColumn(
                 state = dragOrder.list,
                 modifier = Modifier.settingsGutterScroll(dragOrder.list)
@@ -590,11 +596,24 @@ fun SchemaSettingsContent(
                     Spacer(modifier = Modifier.height(8.dp))
                 }
 
-                // 关着的方案按来源与关键词筛选后统一列出。
-                val disabledAll = visibleSchemas
-                    .filter { it.schemaId !in uiState.enabledSchemas && matchesFilter(it.schemaId, it) }
-                    .sortedBy { rankOf(it.schemaId) }
-                    .sortedBy { it.schemaId !in com.kingzcheung.xime.settings.CyimeInputDefaults.listedWhenOff }
+                // 只筛选待启用的方案，不改变已启用方案的拖动顺序或当前输入组合。
+                item(key = "available-schema-layout") {
+                    SettingsGroupTitle("可添加的输入方案")
+                    FlowRow(
+                        modifier = Modifier.fillMaxWidth().testTag("schema-layout-filter"),
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    ) {
+                        AvailableSchemaLayout.entries.forEach { layout ->
+                            FilterChip(
+                                selected = layout == availableLayout,
+                                onClick = { availableLayout = layout },
+                                label = { Text(layout.label) },
+                                modifier = Modifier.testTag("schema-layout-filter:${layout.name}"),
+                            )
+                        }
+                    }
+                }
+                val disabledAll = availableSchemas(visibleSchemas.filter { matchesFilter(it.schemaId, it) }, enabledIds, availableLayout, ::rankOf)
 
                 item {
                     SettingsGroupTitle("未启用的方案（${disabledAll.size}）", Modifier.padding(top = 4.dp))
@@ -619,7 +638,11 @@ fun SchemaSettingsContent(
                 if (disabledAll.isEmpty()) {
                     item {
                         Text(
-                            text = if (filtering) "没有匹配的未启用方案" else "没有其他可用方案",
+                            text = when {
+                                filtering -> "没有匹配的未启用方案"
+                                availableLayout != AvailableSchemaLayout.ALL -> "此布局没有可添加的方案"
+                                else -> "没有其他可用方案"
+                            },
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                             modifier = Modifier.padding(horizontal = 8.dp)
@@ -826,6 +849,40 @@ internal fun orderedInstalledModeIds(context: Context, schemas: List<SchemaMeta>
     InputModes.ordered(context, schemas.map { schema ->
         schema.toSchemaInfo()
     }).map { it.schemaId }
+
+internal enum class AvailableSchemaLayout(val label: String) {
+    ALL("全部"), KEYPAD("九键 / 十键"), FOURTEEN("14键"), QWERTY("26键"), OTHER("其他");
+
+    fun matches(layout: InputLayout): Boolean = when (this) {
+        ALL -> true
+        KEYPAD -> layout.kind == LayoutKind.T9
+        QWERTY -> layout.id == InputLayout.QWERTY.id
+        FOURTEEN -> layout.id == InputLayout.MERGED14.id
+        OTHER -> !KEYPAD.matches(layout) && !QWERTY.matches(layout) && !FOURTEEN.matches(layout)
+    }
+}
+
+// 仅排序待添加的方案，保留用户已启用方案的顺序。
+internal fun availableSchemas(
+    schemas: List<SchemaMeta>,
+    enabledIds: Set<String>,
+    layout: AvailableSchemaLayout,
+    languageRank: (String) -> Int,
+): List<SchemaMeta> = schemas
+    .filter { schema -> schema.schemaId !in enabledIds && (layout == AvailableSchemaLayout.ALL ||
+        layout.matches(schema.toSchemaInfo().profile.layout)) }
+    .sortedWith(compareBy<SchemaMeta>(
+        {
+            when (it.schemaId) {
+                MigalaNineKey.ID -> 0
+                MigalaNineKey.SPACE_ID -> 1
+                MigalaNineKey.TEN_ID -> 2
+                else -> 3
+            }
+        },
+        { it.schemaId !in com.kingzcheung.xime.settings.CyimeInputDefaults.listedWhenOff },
+        { languageRank(it.schemaId) },
+    ))
 
 /** Keep inactive modes in their saved slots while reordering the visible cards. */
 internal fun reorderEnabledModes(context: Context, schemas: List<SchemaMeta>, enabledIds: Set<String>,

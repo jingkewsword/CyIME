@@ -236,8 +236,6 @@ data class InputGestureLock(val option: Option, val lockedValue: Any, val by: St
         SHIFT_SYLLABLE_SPLIT, SEMICOLON_ON_SHIFT, DOUBLE_PINYIN_AUX_CODE,
         /** 字母键显示大写 ↔ 中文键盘字母显示大写。 */
         UPPERCASE_KEY_LABELS, CHINESE_UPPERCASE_KEY_LABELS,
-        /** 九键空格上滑输入 0 ↔ 按住空格说话时上滑取消：都用空格往上滑。 */
-        VOICE_SWIPE_CANCEL, T9_SPACE_UP_ZERO,
         /** 键盘上手写 ↔ 整个键盘滑动移光标：都在字母上拖动。 */
         KEYBOARD_HANDWRITING,
     }
@@ -264,14 +262,6 @@ object InputGestureLocks {
     const val KEYBOARD_HANDWRITING_LOCK = "键上手写"
     const val FLICK_SLIDE_LOCK = "拂动输入"
     const val STROKE_ASSIST_LOCK = "笔画辅助"
-    /** 锁定提示里写的两项设置名：「」里的名字点一下跳过去（见 SettingsJumps），改名时同步改设置页和搜索索引。 */
-    const val T9_SPACE_UP_ZERO_LOCK = "九键与 14 键 › 空格上滑输入 0"
-    const val VOICE_SWIPE_CANCEL_LOCK = "长按空格 › 上滑取消"
-
-    /** 「上滑取消」真在起作用：开着，并且长按空格是语音（只有按住说话时才有上滑取消）。 */
-    fun voiceSwipeCancelActive(settings: KeyboardInputPreferences): Boolean =
-        settings.voiceSwipeCancel && settings.effectiveSpaceHold == SpaceHoldAction.VOICE_TOGGLE
-
     fun of(settings: KeyboardInputPreferences): List<InputGestureLock> = buildList {
         // 12-13 起键上滑动按键盘选（KeySlides）：滑行、拂动、笔画、键盘手写、键盘滑动光标、角标之间不再有锁，
         // 选了哪个就是哪个，只改那一类键盘；以前这里的全局锁会把别的语言、别的键盘一起锁住（他 12-13「纯纯的 bug」）。
@@ -279,14 +269,6 @@ object InputGestureLocks {
             add(InputGestureLock(InputGestureLock.Option.SHIFT_SYLLABLE_SPLIT, true, "ing 放在 Shift 键上"))
         } else if (settings.shiftSyllableSplit) {
             add(InputGestureLock(InputGestureLock.Option.SEMICOLON_ON_SHIFT, true, "Shift 键分词"))
-        }
-        // 九键空格上滑输入 0 ↔ 按住说话上滑取消（他 11-22：上滑设成 0 了，上滑就不能再做别的）：先开的锁住另一个。
-        // 两个都开着（加锁以前、备份恢复）时都不锁，关哪个都行。
-        val voiceCancel = voiceSwipeCancelActive(settings)
-        if (settings.t9SpaceSwipeUpZero && !voiceCancel) {
-            add(InputGestureLock(InputGestureLock.Option.VOICE_SWIPE_CANCEL, true, T9_SPACE_UP_ZERO_LOCK))
-        } else if (voiceCancel && !settings.t9SpaceSwipeUpZero) {
-            add(InputGestureLock(InputGestureLock.Option.T9_SPACE_UP_ZERO, true, VOICE_SWIPE_CANCEL_LOCK))
         }
         // 「辅」已统一移到候选栏，不再占 26/14 键 Shift 或九键「符」，因此不再与「Shift 键分词」互锁（12-08）。
     }

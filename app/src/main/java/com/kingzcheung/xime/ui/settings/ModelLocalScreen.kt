@@ -168,7 +168,7 @@ fun ModelLocalContent(
                     ModelSectionNote("模型在手机上运行，会耗电、发热。")
                 }
             }
-            item(key = "model-auto-update") {
+            if (com.kingzcheung.xime.BuildConfig.BUILD_TYPE != "offline") item(key = "model-auto-update") {
                 SettingsSection(title = "自动更新") {
                     SettingsToggleItem(
                         icon = Icons.TwoTone.Update,

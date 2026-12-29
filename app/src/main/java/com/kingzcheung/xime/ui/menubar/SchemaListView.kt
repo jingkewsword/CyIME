@@ -17,6 +17,7 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.compositeOver
 import androidx.compose.ui.platform.LocalContext
@@ -33,6 +34,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.text.style.TextOverflow
 import com.kingzcheung.xime.settings.*
 import com.kingzcheung.xime.ui.common.wheelScroll
 import com.kingzcheung.xime.ui.keyboard.keyboardPanelBackground
@@ -67,6 +69,7 @@ fun SchemaListView(
     schemaSwitches: List<SchemaSwitchUiState> = emptyList(),
     /** 点击某个方案开关时立即切换状态，不收起面板，方便连续调整多个开关。 */
     onToggleSchemaSwitch: ((SchemaSwitchUiState) -> Unit)? = null,
+    enableLayoutBinding: Boolean = listInstalled,
 ) {
     val context = LocalContext.current
     val all = InputModes.available((schemas + availableSchemas).distinctBy { it.schemaId })
@@ -113,6 +116,7 @@ fun SchemaListView(
         else schemaSwitches.filter { it.states.isNotEmpty() && (it.name.isNotEmpty() || it.options.isNotEmpty()) }
     }
     val typography = MaterialTheme.typography
+    val bindable = enableLayoutBinding && currentSchemaId in switchable && current != null
     // Both rows share the actual content height; no independent preview/text caps
     // that leave the scheme row tiny and most of a tall panel unused.
     val (layoutHeight, schemeHeight, switchHeight) = with(density) {
@@ -125,7 +129,7 @@ fun SchemaListView(
         } else 0.dp
         // 12dp 上下边距 + 7dp 首条分割线 + (开关行 + 7dp 第二条分割线)
         val switchReserve = if (visibleSwitches.isNotEmpty()) switchRowHeight + 7.dp else 0.dp
-        val available = if (constraints.hasBoundedHeight) maxHeight - 19.dp - switchReserve else minimum * 2.5f
+        val available = if (constraints.hasBoundedHeight) maxHeight - 19.dp - switchReserve - (if (bindable) 48.dp else 0.dp) else minimum * 2.5f
         // Keep 60:40 except when a short panel needs the scheme's minimum touch/text height.
         val bottom = (available * .4f).coerceAtLeast(schemeHeight)
         Triple((available - bottom).coerceAtLeast(minimum), bottom, switchRowHeight)
@@ -135,13 +139,21 @@ fun SchemaListView(
         if (current == null) {
             Text("正在读取当前输入方式…", color = keyTextColor)
         } else {
-            val menu = LayoutMenuPreferences.observe(current.profile.language)
+            val language = current.profile.language
+            val menu = LayoutMenuPreferences.observe(language)
             val layouts = menu.shown(menu.ordered(InputProfileSelection.layoutRow(poolEntries, pool)))
+            val savedBindings = if (enableLayoutBinding) LayoutSchemeBindings.observe(language, layouts) else emptyMap()
+            val boundEntries = layouts.mapNotNull { layout ->
+                LayoutSchemeBindings.eligible(poolEntries, switchable, language, layout.id, savedBindings[layout.id], pool)
+                    ?.let { layout.id to it }
+            }.toMap()
             val switches = layouts.associate { it.id to InputProfileSelection.switchLayout(poolEntries, current, it.id, pool) }
+                .filterKeys { it !in boundEntries }
             LayoutPreviewChoices(layouts, current.profile.language, layoutId,
                 "profile-layout-list", itemTagPrefix = "panel-layout:",
                 unavailableIds = switches.filterValues { it?.keepsScheme == false }.keys,
                 unavailableNotes = InputProfileSelection.unavailableNotes(current, switches),
+                boundSchemeLabels = boundEntries.mapValues { it.value.schemeLabel },
                 rowHeight = layoutHeight,
                 qwertyPreviewStagger = qwertyStagger,
                 onManage = {
@@ -151,6 +163,11 @@ fun SchemaListView(
                 },
                 containerColor = keyBgColor, contentColor = keyTextColor, accentColor = accentColor) { id ->
                 layoutId = id
+                val bound = boundEntries[id]
+                if (bound != null) {
+                    LetterLayouts.selectFor(context, bound, id)
+                    onSelectLayout(bound.schemaId)
+                }
                 // This is an explicit combination choice, not a layout rebind: one tap switches,
                 // keeping the current scheme when the layout offers it (拼音 26 → 拼音 14).
                 // 布局没有当前方案（小鹤双拼 → 九键）时照样切换，但要说出换成了什么方案。
@@ -164,6 +181,34 @@ fun SchemaListView(
                 }
             }
             HorizontalDivider(Modifier.padding(vertical = 3.dp), color = keyTextColor.copy(alpha = .15f))
+            val currentLayoutId = current.profile.layout.id
+            if (bindable && layouts.any { it.id == currentLayoutId }) {
+                val bound = boundEntries[currentLayoutId]
+                Row(Modifier.fillMaxWidth().testTag("layout-scheme-binding"), verticalAlignment = Alignment.CenterVertically) {
+                    Text(
+                        bound?.let { "切到${current.profile.layout.displayName}时用：${it.schemeLabel}" } ?: "未绑定：切布局时沿用原规则",
+                        Modifier.weight(1f).padding(start = 2.dp),
+                        color = keyTextColor.copy(alpha = .8f),
+                        style = MaterialTheme.typography.labelMedium,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                    if (bound?.schemaId != currentSchemaId) {
+                        TextButton(
+                            onClick = { LayoutSchemeBindings.save(context, language, currentLayoutId, currentSchemaId) },
+                            modifier = Modifier.testTag("bind-current-layout-scheme"),
+                        ) {
+                            Text(if (bound == null) "绑定当前方案" else "改绑", color = keyTextColor)
+                        }
+                    }
+                    if (bound != null) {
+                        TextButton(
+                            onClick = { LayoutSchemeBindings.save(context, language, currentLayoutId, null) },
+                            modifier = Modifier.testTag("unbind-current-layout-scheme"),
+                        ) { Text("解绑", color = keyTextColor) }
+                    }
+                }
+            }
             ProfileChoiceRow("方案", "profile-scheme-list",
                 schemes.map { it.schemaId to it.schemeLabel },
                 currentSchemaId, itemTagPrefix = "panel-scheme:",

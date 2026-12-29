@@ -411,6 +411,9 @@ fun SwipeableKeyButton(
     isTypingKey: Boolean = letterGroup != null,
     /** 外层自带长按（如语言键长按弹方案列表）时显式指定键缝长按进度时限。 */
     customHoldMillis: Long? = null,
+    /** Read-only scheme legend; not a swipe label or a key action. Empty reserves the same geometry. */
+    schemeHint: String? = null,
+    showDigitBadge: Boolean = true,
 ) {
     val customLayout = LocalCustomLayout.current
     val letterGeometry = LocalLetterGeometry.current
@@ -927,7 +930,7 @@ fun SwipeableKeyButton(
     ) {
         val contentScale = keyContentScale(maxWidth.value, maxHeight.value)
         val defaultFontSize = KeyboardKeyMetrics.LabelSize.value
-        val badgeClearanceDp = if (badgeText != null && text.length >= 2) 12f else 0f
+        val badgeClearanceDp = if (showDigitBadge && badgeText != null && text.length >= 2) 12f else 0f
         val rawBaseSp = (if (fontSize != TextUnit.Unspecified) fontSize.value else defaultFontSize) *
             (themeLook?.scaleForLabel(text) ?: 1f)
         val labelSize = keyLabelSizeSp(text,
@@ -979,6 +982,21 @@ fun SwipeableKeyButton(
         val downLine = if (longSwipeDownLabels && hintsVisible && !dpHidesCorners && dpHint == null &&
             !downCornerLabel.isNullOrBlank()) fitSwipeDownLine(downCornerLabel, maxWidth.value - 6f, maxHeight.value * 0.42f,
             effectiveSwipeFontSize.value, density.fontScale) else null
+        // Keep primary labels at the same position before and after selecting the first code.
+        // This is not a corner action; leave a separate lower region for the legend.
+        val showSchemeHint = schemeHint != null && hintsVisible
+        val schemeOffsetDp = if (showSchemeHint) 3f else 0f
+        val schemeSpaceWidth = maxWidth.value - if (dpDownCorner != null) 25f else 8f
+        val schemeSpaceHeight = (maxHeight.value - labelSize * 1.2f * density.fontScale) / 2f + schemeOffsetDp
+        val schemeFinals = schemeHint?.takeIf { showSchemeHint && it.isNotBlank() }?.let { hint ->
+            fitDoublePinyinFinals(hint.split(' ').filter(String::isNotBlank), schemeSpaceWidth,
+                schemeSpaceHeight, effectiveSwipeFontSize.value, density.fontScale)
+                ?.takeIf { fit ->
+                    fit.heightDp <= schemeSpaceHeight && fit.lines.all {
+                        it.length * fit.fontSp * density.fontScale * 0.58f <= schemeSpaceWidth
+                    }
+                }
+        }
         Box(Modifier.fillMaxSize().keyFace(isTypingKey && inputPreferences.blindTyping).graphicsLayer {
             alpha = (1f - if (ctrlLetter != null) ctrlFade.value else 0f) * (if (showDisc) 1f else 1f - flickFade.strongest)
         }, contentAlignment = if (layoutMode == ButtonLayout.COMPACT) Alignment.TopStart else Alignment.Center) {
@@ -1078,6 +1096,7 @@ fun SwipeableKeyButton(
                         modifier = Modifier.fillMaxWidth().offset(y = if (dpCornerLayout != null) dpCornerLayout.letterOffsetDp.dp
                             else if (dpHint != null) (-(dpFinals?.heightDp ?: 0f) / 2f).dp
                             else if (downLine != null) (-downLine.heightDp / 2f).dp
+                            else if (showSchemeHint) (-schemeOffsetDp).dp
                             else if (hintsVisible && !upCornerLabel.isNullOrEmpty() && keyHeight >= 40.dp) 2.dp else 0.dp)
                             // 和角标一起显示：字母框固定为 1.2 倍字号高、居中、超出裁掉，备用字体（全角分号等）不会伸进上下层。
                             .then(if (dpCornerLayout != null) Modifier
@@ -1130,7 +1149,7 @@ fun SwipeableKeyButton(
                 }
 
                 // 「上方角标提示」关闭时不绘制九键 1～9 的数字角标，上滑输入数字照常保留（#830）。
-                if (badgeText != null && LocalKeyboardInputPreferences.current.swipeUpHints &&
+                if (showDigitBadge && badgeText != null && LocalKeyboardInputPreferences.current.swipeUpHints &&
                     !(flickPreview?.fromTop == true && flickPreview?.text == badgeText)) {
                     Text(
                         text = badgeText,
@@ -1144,6 +1163,18 @@ fun SwipeableKeyButton(
                             .align(Alignment.TopEnd)
                             .padding(top = 6.dp, end = 6.dp)
                     )
+                }
+            }
+            if (schemeFinals != null) Column(
+                Modifier.align(if (dpDownCorner != null) Alignment.BottomEnd else Alignment.BottomCenter)
+                    .padding(bottom = 2.dp, end = if (dpDownCorner != null) 4.dp else 0.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
+            ) {
+                schemeFinals.lines.forEach { line ->
+                    Text(line, color = keyHintColor(resolvedText, frostedGlass, 0.75f, inputPreferences.cornerHintOpacity),
+                        fontSize = schemeFinals.fontSp.sp, lineHeight = (schemeFinals.fontSp * 1.15f).sp,
+                        fontWeight = FontWeight.Normal, textAlign = TextAlign.Center, maxLines = 1,
+                        softWrap = false, fontFamily = keyLabelFontFamily)
                 }
             }
             if (dpCornerLayout != null) DoublePinyinCornerFace(doublePinyinHint, dpCornerLayout,

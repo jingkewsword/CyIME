@@ -8,4 +8,10 @@
     <uses-permission
         android:name="android.permission.INTERNET"
         tools:node="remove" />
+    <application>
+        <service
+            android:name="com.kingzcheung.xime.service.XimeInputMethodService"
+            android:label="JKSword 离线输入法"
+            tools:replace="android:label" />
+    </application>
 </manifest>

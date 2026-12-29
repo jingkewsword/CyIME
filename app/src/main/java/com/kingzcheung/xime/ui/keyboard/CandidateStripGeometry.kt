@@ -89,8 +89,9 @@ internal fun remainingCandidates(
     entries: List<CandidateEntry>,
     visible: List<String>,
     expandedOnlyIndices: Set<Int> = emptySet(),
+    merged: Boolean = false,
 ): List<CandidateEntry> {
-    if (visible.isEmpty()) return entries
+    if (merged || visible.isEmpty()) return entries
     if (expandedOnlyIndices.isEmpty()) {
         return if (entries.take(visible.size).map { it.text } == visible) entries.drop(visible.size) else entries
     }
@@ -108,6 +109,10 @@ internal fun remainingCandidates(
     }
     return if (v == visible.size) kept else entries
 }
+
+// ExpandedCandidateLoader publishes data only for the owning engine revision.
+internal fun useMergedCandidateStrip(requested: Boolean, state: com.kingzcheung.xime.service.CandidateState): Boolean =
+    requested && state.expandedCandidatesLoaded && state.expandedCandidates.isNotEmpty()
 
 /** 分体候选窗口：[range] 为显示的候选，前 [leftCount] 个排在中缝左边。 */
 internal data class CandidateWindowSplit(val range: IntRange, val leftCount: Int)

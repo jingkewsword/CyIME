@@ -1,3 +1,5 @@
+**Fork notice:** JKSwordIME is jingkewsword’s unofficial offline derivative of [Cyletix/CyIME](https://github.com/Cyletix/CyIME). For its separate package, version and modifications, see the [fork README](README.md). The official CyIME information below refers to upstream.
+
 <h1 align="center">CyIME</h1>
 
 <p align="center">
