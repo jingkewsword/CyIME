@@ -258,6 +258,19 @@ internal fun offsetAfterPreeditLetters(text: String, letters: Int): Int {
     return text.length
 }
 
+/** Migala selected readings use private two-letter codes, not the phone-letter digit groups. */
+internal fun migalaPhysicalEditKeys(text: String, schema: String): String {
+    val entries = if (com.kingzcheung.xime.settings.MigalaNineKey.usesZero(schema))
+        com.kingzcheung.xime.settings.MigalaNineKey.tenEntries
+    else if (com.kingzcheung.xime.settings.MigalaNineKey.isMigala(schema))
+        com.kingzcheung.xime.settings.MigalaNineKey.entries
+    else return text
+    val digitsBySpelling = entries.associate { it.spelling to it.digits }
+    return text.split('\'').joinToString("'") { segment ->
+        segment.chunked(2).joinToString("") { code -> digitsBySpelling[code] ?: code }
+    }
+}
+
 /** 自动音节空格仅用于显示，手动分词在编辑缓冲里和按键一样占一位。 */
 internal fun editT9Keys(text: String, caret: Int, key: String, preservePhysicalKeys: Boolean = false): Pair<String, Int> {
     val keys = text.filterNot { it == ' ' }.let { if (preservePhysicalKeys) it else it.map(::t9KeyOf).joinToString("") }

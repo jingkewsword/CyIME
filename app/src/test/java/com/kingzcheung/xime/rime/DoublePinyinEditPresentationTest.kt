@@ -90,6 +90,35 @@ class DoublePinyinEditPresentationTest {
             editT9Keys(raw, raw.length, "delete", preservePhysicalKeys = true))
     }
 
+    @Test fun realMigalaEditsRestorePhysicalDigitsBeforeEditingLockedReading() {
+        for (schema in variants) {
+            val entries = if (MigalaNineKey.usesZero(schema)) MigalaNineKey.tenByPinyin else MigalaNineKey.byPinyin
+            val locked = entries.getValue("dong").spelling
+            val tail = entries.getValue("lu").digits
+            val raw = "$locked'$tail"
+            val physical = migalaPhysicalEditKeys(raw, schema)
+            assertEquals("31'$tail", physical)
+            assertEquals("31'$tail".dropLast(1) to physical.length - 1,
+                editT9Keys(physical, physical.length, "delete", preservePhysicalKeys = true))
+            assertEquals("3'$tail" to 1, editT9Keys(physical, 2, "delete", preservePhysicalKeys = true))
+            assertEquals("31'5", migalaPhysicalEditKeys("$locked'5", schema))
+            assertEquals(locked.take(1), migalaPhysicalEditKeys(locked.take(1), schema))
+            assertEquals("31$tail", migalaPhysicalEditKeys(locked + tail, schema))
+        }
+    }
+
+    @Test fun migalaCaretSnapsWithinEachManualSeparatorSegment() {
+        val raw = "3150'3150"
+        val view = shown(raw, "dong lu dong lu", MigalaNineKey.SPACE_ID)
+        assertEquals("dong lu'dong lu", view.text)
+        for (position in listOf(0, 2, 4, 5, 7, 9)) {
+            assertEquals(position, snapT9DoublePinyinCaret(raw, view.rawOffset(view.displayOffset(position)),
+                pairWithinSeparators = true))
+        }
+        assertEquals(4, snapT9DoublePinyinCaret("3'3150", 3, pairWithinSeparators = true))
+        assertEquals(2, snapT9DoublePinyinCaret("3'3150", 3, -1, pairWithinSeparators = true))
+    }
+
     @Test fun spaceZeroRecognizesAPendingFinalAfterALockedReadingCode() {
         val locked = MigalaNineKey.byPinyin.getValue("dong").spelling
         fun editing(raw: String, caret: Int = raw.length) = PinyinEditSession(
