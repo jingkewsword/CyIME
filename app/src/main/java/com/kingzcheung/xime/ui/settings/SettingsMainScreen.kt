@@ -421,8 +421,10 @@ fun SettingsMainContent(
                     )
                     SettingsItem(
                         icon = Icons.TwoTone.Tune,
-                        title = stringResource(R.string.item_setup_guide_title), searchKey = "按设备推荐配置",
-                        subtitle = stringResource(R.string.item_setup_guide_summary),
+                        title = if (com.kingzcheung.xime.model.OfflineSetup.enabled) "个人离线版快速配置"
+                            else stringResource(R.string.item_setup_guide_title), searchKey = "按设备推荐配置",
+                        subtitle = if (com.kingzcheung.xime.model.OfflineSetup.enabled) "键盘方案、本地听写与常用手势"
+                            else stringResource(R.string.item_setup_guide_summary),
                         onClick = { onNavigateToRoute(SettingsRoutes.SetupGuide) },
                         showArrow = true
                     )
