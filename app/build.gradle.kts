@@ -226,7 +226,7 @@ android {
             // :plugin-core 等 library 模块只有 debug/release，offline 变体回落到 release。
             matchingFallbacks += listOf("release")
             if (providers.gradleProperty("jkswordUnsigned").orNull == "true") signingConfig = null
-            versionNameSuffix = "-jksword.7"
+            versionNameSuffix = "-cyime-jk.7"
         }
     }
     compileOptions {
@@ -371,7 +371,7 @@ androidComponents {
     onVariants { variant ->
         if (variant.buildType == "offline") {
             variant.applicationId.set("com.jingkewsword.jkime.offline")
-            variant.outputs.forEach { it.versionCode.set(20261667) }
+            variant.outputs.forEach { it.versionCode.set(20261668) }
             return@onVariants
         }
         val vc = project.findProperty("versionCode")?.toString()?.toIntOrNull()

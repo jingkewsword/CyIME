@@ -89,6 +89,14 @@ object SettingsPreferences {
         getPrefs(context).edit().putBoolean(KEY_SYMBOL_RETURN_AFTER_PICK, enabled).apply()
     }
 
+    /** 开启后将最近使用放在符号面板首位；无历史记录时仍打开常用页。 */
+    const val KEY_SYMBOL_RECENT_FIRST = "symbol_recent_first"
+    fun isSymbolRecentFirstEnabled(context: Context): Boolean =
+        getPrefs(context).getBoolean(KEY_SYMBOL_RECENT_FIRST, false)
+    fun setSymbolRecentFirstEnabled(context: Context, enabled: Boolean) {
+        getPrefs(context).edit().putBoolean(KEY_SYMBOL_RECENT_FIRST, enabled).apply()
+    }
+
     const val KEY_EMOJI_RETURN_AFTER_PICK = "emoji_return_after_pick"
     fun isEmojiReturnAfterPickEnabled(context: Context): Boolean =
         getPrefs(context).getBoolean(KEY_EMOJI_RETURN_AFTER_PICK, false)
