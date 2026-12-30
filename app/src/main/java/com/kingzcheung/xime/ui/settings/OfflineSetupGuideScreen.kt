@@ -34,6 +34,7 @@ internal fun OfflineSetupGuideScreen(onDone: () -> Unit, onOpenRoute: ((String) 
     var sameDirection by rememberSaveable { mutableStateOf<Boolean?>(null) }
     var holdVoice by rememberSaveable { mutableStateOf(false) }
     var spaceSwipeZero by rememberSaveable { mutableStateOf<Boolean?>(null) }
+    var voiceSwipeCancel by rememberSaveable { mutableStateOf<Boolean?>(null) }
     var candidateComments by rememberSaveable { mutableStateOf<CandidateCommentMode?>(null) }
     var symbolRecentFirst by rememberSaveable { mutableStateOf<Boolean?>(null) }
     val currentGestures = remember { KeyboardInputPreferences.read(context) }
@@ -125,6 +126,9 @@ internal fun OfflineSetupGuideScreen(onDone: () -> Unit, onOpenRoute: ((String) 
             val holdLabel = if (currentGestures.effectiveSpaceHold == SpaceHoldAction.VOICE_TOGGLE) "按住说话" else currentGestures.effectiveSpaceHold.label
             OfflineChoice("长按空格说话，松手结束（当前：$holdLabel）", holdVoice, !busy) { holdVoice = !holdVoice }
             Text("勾选会替换空格原有长按动作；不勾选则保留。")
+            Text("按住说话时上滑取消（当前${onOff(currentGestures.voiceSwipeCancel)}）", style = MaterialTheme.typography.titleSmall)
+            OfflineToggleChoices(voiceSwipeCancel, !busy, "offline-setup-voice-swipe-cancel") { voiceSwipeCancel = it }
+            Text("仅在长按空格已进入录音时生效：上滑后松手取消本次听写，不影响九键空格滑动输入 0。")
             Text("候选与符号（可选）", style = MaterialTheme.typography.titleMedium)
             Text("候选注释（当前：${commentLabel(currentComments)}）", style = MaterialTheme.typography.titleSmall)
             SettingsSegmented(listOf<CandidateCommentMode?>(null) + CandidateCommentMode.entries,
@@ -141,6 +145,7 @@ internal fun OfflineSetupGuideScreen(onDone: () -> Unit, onOpenRoute: ((String) 
                     schema = schema, bindLayout = bind, speech = speech, voiceModel = voice,
                     sameDirection = sameDirection, holdVoice = holdVoice, bindNaturalCode = bindNaturalCode,
                     spaceSwipeZero = spaceSwipeZero, candidateComments = candidateComments, symbolRecentFirst = symbolRecentFirst,
+                    voiceSwipeCancel = voiceSwipeCancel,
                 )
                 scope.launch {
                     try {
