@@ -793,9 +793,9 @@ private fun T9KeyboardContent(
                         if (callbacks.onPreeditKeyInput?.invoke("migala_space") != true)
                             spaceTap(controller.captureMigalaSpace())
                     }) else null,
-                    schemaName = if (migala && schemaId == com.kingzcheung.xime.settings.MigalaNineKey.SPACE_ID)
-                        migalaHint('0')?.takeIf(String::isNotBlank)?.let { "0 · " + it.replace('v', 'ü') } ?: uiState.schemaName
-                        else uiState.schemaName,
+                    schemaName = uiState.schemaName,
+                    zeroSpellingHint = if (migala && schemaId == com.kingzcheung.xime.settings.MigalaNineKey.SPACE_ID)
+                        migalaHint('0')?.takeIf(String::isNotBlank)?.replace('v', 'ü') else null,
                     isSttEnabled = uiState.isSttEnabled,
                     voiceSticky = uiState.voiceSticky,
                     onSwipeUp = if (spaceUpZero && !typing) ({ commitDirect("0") }) else null,
@@ -1624,6 +1624,7 @@ private fun T9SpaceKey(
     onSwipeUp: (() -> Unit)? = null,
     cornerLabel: String? = null,
     swipeDownward: Boolean = false,
+    zeroSpellingHint: String? = null,
 ) {
 
     SpaceKeyButton(onClick = { onKeyPress("space") }, onShortTap = onShortTap, backgroundColor = backgroundColor,
@@ -1632,5 +1633,5 @@ private fun T9SpaceKey(
         isSttEnabled = isSttEnabled, onVoiceModeChange = onVoiceModeChange,
         shadowEnabled = shadowEnabled, shadowElevation = shadowElevation, shadowShapeRadius = shadowShapeRadius,
         onSwipeUp = onSwipeUp, swipeUpLabel = if (onSwipeUp != null) "0" else null, cornerLabel = cornerLabel,
-        swipeDownward = swipeDownward)
+        swipeDownward = swipeDownward, zeroSpellingHint = zeroSpellingHint)
 }

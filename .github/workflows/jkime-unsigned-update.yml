@@ -1,0 +1,137 @@
+name: Build JKIME unsigned update
+
+on:
+  pull_request:
+    branches: ['base/cyime-1.16.14']
+    types: [opened, synchronize, reopened]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: jkime-unsigned-update-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  build-update:
+    if: >-
+      github.repository == 'jingkewsword/CyIME' &&
+      github.event.pull_request.number == 1 &&
+      github.event.pull_request.head.repo.full_name == github.repository &&
+      github.event.pull_request.head.ref == 'feat/jkswordime-offline' &&
+      github.event.pull_request.base.ref == 'base/cyime-1.16.14'
+    runs-on: ubuntu-latest
+    timeout-minutes: 75
+    env:
+      SOURCE_SHA: ${{ github.event.pull_request.head.sha }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          submodules: recursive
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Verify source revision
+        run: test "$(git rev-parse HEAD)" = "$SOURCE_SHA"
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: '21'
+          cache: gradle
+      - uses: android-actions/setup-android@v4
+        with:
+          packages: platform-tools
+      - name: Install Android build tools
+        run: |
+          sdkmanager 'platforms;android-36' 'build-tools;36.0.0' 'ndk;29.0.14206865' 'cmake;3.22.1'
+          echo "ANDROID_NDK_HOME=$ANDROID_HOME/ndk/29.0.14206865" >> "$GITHUB_ENV"
+          echo "ANDROID_NDK=$ANDROID_HOME/ndk/29.0.14206865" >> "$GITHUB_ENV"
+      - name: Stage verified handwriting model
+        run: |
+          cache=.gradle/bundled-model-cache/ochwpro
+          mkdir -p "$cache"
+          base=https://github.com/Cyletix/CyIME/releases/download/models
+          curl --fail --location --retry 3 --retry-all-errors "$base/ochwpro-v1.2-ochwpro.onnx" -o "$cache/ochwpro.onnx"
+          curl --fail --location --retry 3 --retry-all-errors "$base/ochwpro-v1.0-char_index.json" -o "$cache/char_index.json"
+          printf '%s  %s\n' '8a6095f9ccd222fa391d4e98e2795f478d3d88daaa62d4844677fac18c7acb02' "$cache/ochwpro.onnx" '171cf2ac23731428ac9dd28f64be82dece5f66a0ca3d674ffb3b567b51532176' "$cache/char_index.json" | sha256sum -c -
+          test "$(stat -c%s "$cache/ochwpro.onnx")" = 7001270
+          test "$(stat -c%s "$cache/char_index.json")" = 51317
+      - name: Build unsigned offline update
+        run: |
+          chmod +x gradlew
+          ./gradlew :app:assembleOffline -I scripts/phone-release-abi.gradle \
+            -PcyimeReleaseAbi=arm64-v8a -PbundleModels=true -PbundledModelIds=ochwpro \
+            -PjkswordUpdateOnly=true -PjkswordUnsigned=true -PpythonExecutable=python3 \
+            --no-daemon --max-workers=2
+      - name: Verify APK and record provenance
+        run: |
+          python3 - <<'PY'
+          import hashlib
+          import json
+          import os
+          import re
+          import shutil
+          import subprocess
+          from pathlib import Path
+          from zipfile import ZipFile
+
+          apks = list(Path('app/build/outputs/apk/offline').rglob('*.apk'))
+          if len(apks) != 1:
+              raise SystemExit(f'Expected exactly one APK, found {apks}')
+          apk = apks[0]
+          tools = Path(os.environ['ANDROID_HOME']) / 'build-tools/36.0.0'
+          badging = subprocess.check_output([str(tools/'aapt'), 'dump', 'badging', str(apk)], text=True)
+          package, code, version = re.search(r"^package: name='([^']+)' versionCode='([^']+)' versionName='([^']+)'", badging, re.M).groups()
+          assert package == 'com.jingkewsword.jkime.offline', package
+          assert re.fullmatch(r'[0-9]+\.[0-9]+\.[0-9]+-cyime-jk\.[0-9]+', version), version
+          permissions = subprocess.check_output([str(tools/'aapt'), 'dump', 'permissions', str(apk)], text=True)
+          assert 'android.permission.INTERNET' not in permissions
+          subprocess.run([str(tools/'zipalign'), '-c', '-P', '16', '4', str(apk)], check=True)
+          expected = {
+              'ochwpro.onnx': (7001270, '8a6095f9ccd222fa391d4e98e2795f478d3d88daaa62d4844677fac18c7acb02'),
+              'char_index.json': (51317, '171cf2ac23731428ac9dd28f64be82dece5f66a0ca3d674ffb3b567b51532176'),
+          }
+          with ZipFile(apk) as archive:
+              entries = set(archive.namelist())
+              abis = sorted({p.split('/')[1] for p in entries if p.startswith('lib/') and p.endswith('.so')})
+              assert abis == ['arm64-v8a'], abis
+              assert 'lib/arm64-v8a/libhandwriting_jni.so' in entries
+              assert not any(p.endswith(('/libopencv_java4.so', '/libCyAzooKey.so')) for p in entries)
+              manifest = json.loads(archive.read('assets/bundled-models/manifest.json'))
+              assert len(manifest) == 1 and manifest[0]['id'] == 'ochwpro' and manifest[0]['version'] == 'v1.2', manifest
+              files = manifest[0]['files']
+              assert len(files) == len(expected) and {f['name'] for f in files} == set(expected)
+              for f in files:
+                  path = 'assets/bundled-models/ochwpro/' + f['name']
+                  size, digest = expected[f['name']]
+                  assert (f['size'], f['sha256']) == (size, digest)
+                  assert archive.getinfo(path).file_size == size
+                  with archive.open(path) as stream:
+                      assert hashlib.file_digest(stream, 'sha256').hexdigest() == digest
+              assert {p for p in entries if p.startswith('assets/bundled-models/') and not p.endswith('/')} == ({'assets/bundled-models/manifest.json'} | {'assets/bundled-models/ochwpro/' + n for n in expected})
+              omitted = {'t9_ngram.lm', 't9_rerank.onnx', 't9_rerank.vocab', 't9_sentence.onnx'}
+              assert not any(p.startswith('assets/') and Path(p).name in omitted for p in entries)
+              rime = archive.read('assets/rime-bundled-manifest.tsv').decode().splitlines()
+              assert not any(Path(row.split('\t')[-1]).name in omitted for row in rime)
+              assert not any(p.startswith('META-INF/') and p.upper().endswith(('.RSA', '.DSA', '.EC', '.SF')) for p in entries)
+              with apk.open('rb') as stream:
+                  stream.seek(archive.start_dir - 16)
+                  assert stream.read(16) != b'APK Sig Block 42'
+          with apk.open('rb') as stream:
+              digest = hashlib.file_digest(stream, 'sha256').hexdigest()
+          out = Path('unsigned-update')
+          out.mkdir()
+          sha = os.environ['SOURCE_SHA']
+          filename = f'JKIME-{version}-update-arm64-{sha}-unsigned.apk'
+          shutil.copy2(apk, out/filename)
+          (out/'SHA256SUMS').write_text(f'{digest}  {filename}\n')
+          info = dict(source_sha=sha, application_id=package, version_code=int(code), version_name=version, abi=abis[0], sha256=digest, bytes=apk.stat().st_size, signed=False, bundled_model=manifest[0])
+          (out/'BUILD-VERIFICATION.json').write_text(json.dumps(info, indent=2, ensure_ascii=False)+'\n')
+          print(json.dumps(info, ensure_ascii=False))
+          PY
+      - uses: actions/upload-artifact@v7
+        with:
+          name: jkime-unsigned-arm64-update-${{ github.event.pull_request.head.sha }}
+          path: unsigned-update/
+          if-no-files-found: error
+          retention-days: 7
