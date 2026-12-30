@@ -1,4 +1,4 @@
-**分支聲明：** JKSwordIME 是 jingkewsword 基於 [Cyletix/CyIME](https://github.com/Cyletix/CyIME) 的非官方離線修改版。獨立套件名、版本和修改內容見[本分支 README](README.md)。以下官方 CyIME 資訊僅指上游。
+**分支聲明：** JKIME 是 jingkewsword 基於 [Cyletix/CyIME](https://github.com/Cyletix/CyIME) 的非官方離線修改版。獨立套件名、版本和修改內容見[本分支 README](README.md)。以下官方 CyIME 資訊僅指上游。
 
 <h1 align="center">CyIME</h1>
 

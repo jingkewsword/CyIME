@@ -225,9 +225,8 @@ android {
             initWith(getByName("release"))
             // :plugin-core 等 library 模块只有 debug/release，offline 变体回落到 release。
             matchingFallbacks += listOf("release")
-            applicationIdSuffix = ".jksword.offline"
             if (providers.gradleProperty("jkswordUnsigned").orNull == "true") signingConfig = null
-            versionNameSuffix = "-jksword.6"
+            versionNameSuffix = "-jksword.7"
         }
     }
     compileOptions {
@@ -354,7 +353,7 @@ android {
 }
 
 android.applicationVariants.all {
-    val appName = if (buildType.name == "offline") "JKSwordIME" else "CyIME"
+    val appName = if (buildType.name == "offline") "JKIME" else "CyIME"
     outputs.all {
         val abi = filters.find { it.filterType.toString() == "ABI" }?.identifier ?: "universal"
         val buildLabel = when (buildType.name) {
@@ -371,7 +370,8 @@ android.applicationVariants.all {
 androidComponents {
     onVariants { variant ->
         if (variant.buildType == "offline") {
-            variant.outputs.forEach { it.versionCode.set(20261666) }
+            variant.applicationId.set("com.jingkewsword.jkime.offline")
+            variant.outputs.forEach { it.versionCode.set(20261667) }
             return@onVariants
         }
         val vc = project.findProperty("versionCode")?.toString()?.toIntOrNull()

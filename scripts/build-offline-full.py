@@ -105,12 +105,9 @@ def main():
         return
     else:
         manifest = (repo / "app/build.gradle.kts").read_text()
-        base = re.search(r'applicationId\s*=\s*"([^"]+)"', manifest)
-        offline = manifest.split('create("offline") {', 1)
-        block = offline[1].split("}", 1)[0] if len(offline) == 2 else ""
-        suffix = re.search(r'applicationIdSuffix\s*=\s*"([^"]+)"', block)
-        if not base or base[1] + (suffix[1] if suffix else "") != args.expected_id:
-            raise ValueError("Set the expected fork applicationId / offline applicationIdSuffix before building")
+        offline_id = re.search(r'variant\.applicationId\.set\("([^"]+)"\)', manifest)
+        if not offline_id or offline_id[1] != args.expected_id:
+            raise ValueError("Set the expected offline variant applicationId before building")
         created = []
         try:
             for dest, model in MODELS.items():

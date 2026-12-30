@@ -9,9 +9,15 @@
         android:name="android.permission.INTERNET"
         tools:node="remove" />
     <application>
+        <activity android:name="com.kingzcheung.xime.transcribe.TranscribeActivity"
+            android:taskAffinity="${applicationId}.transcribe" tools:replace="android:taskAffinity" />
+        <activity android:name="com.kingzcheung.xime.ui.caption.CaptionActivity"
+            android:taskAffinity="${applicationId}.caption" tools:replace="android:taskAffinity" />
+        <activity android:name="com.kingzcheung.xime.ui.caption.CaptionCaptureActivity"
+            android:taskAffinity="${applicationId}.caption.capture" tools:replace="android:taskAffinity" />
         <service
             android:name="com.kingzcheung.xime.service.XimeInputMethodService"
-            android:label="JKSword 离线输入法"
+            android:label="JKIME 离线定制版"
             tools:replace="android:label" />
     </application>
 </manifest>

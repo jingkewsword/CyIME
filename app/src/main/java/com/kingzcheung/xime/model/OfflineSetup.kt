@@ -25,7 +25,7 @@ internal data class OfflineSetupChoices(
 
 internal object OfflineSetup {
     val enabled: Boolean get() = BuildConfig.BUILD_TYPE == "offline" &&
-        BuildConfig.APPLICATION_ID == "com.cyletix.cyime.jksword.offline"
+        BuildConfig.APPLICATION_ID == "com.jingkewsword.jkime.offline"
 
     data class Scheme(val id: String, val title: String, val detail: String, val layout: String)
     val schemes = listOf(

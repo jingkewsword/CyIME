@@ -160,7 +160,7 @@ object AppInfo {
 
 private val isJkswordOffline: Boolean
     get() = BuildConfig.BUILD_TYPE == "offline" &&
-        BuildConfig.APPLICATION_ID == "com.cyletix.cyime.jksword.offline"
+        BuildConfig.APPLICATION_ID == "com.jingkewsword.jkime.offline"
 
 private const val JKSWORD_REPO = "https://github.com/jingkewsword/CyIME"
 
@@ -240,7 +240,7 @@ fun AboutContent(
                             Spacer(Modifier.height(8.dp))
                         }
                         Text(
-                            text = if (isJkswordOffline) "JKSwordIME" else "CyIME",
+                            text = if (isJkswordOffline) "JKIME" else "CyIME",
                             fontSize = 28.sp,
                             fontWeight = FontWeight.Bold,
                             color = MaterialTheme.colorScheme.primary
@@ -248,7 +248,7 @@ fun AboutContent(
                         Spacer(modifier = Modifier.height(4.dp))
                         Text(
                             text = if (isJkswordOffline) {
-                                "JKSwordIME 是 jingkewsword 基于 Cyletix 的 CyIME 制作的个人离线修改版，沿用 Rime 输入引擎。它不是 Cyletix 发布或签名的原版，可与原版同时安装。本分支适配了九键米旮旯三双拼；本地听写和候选重排是 CyIME 原有功能，完整离线包预装所需模型，无需联网。GPLv3 与第三方许可见下方。"
+                                "JKIME 是 jingkewsword 基于 Cyletix 的 CyIME 制作的个人离线修改版，沿用 Rime 输入引擎。它不是 Cyletix 发布或签名的原版，可与原版同时安装。本分支适配了九键米旮旯三双拼；本地听写和候选重排是 CyIME 原有功能，完整离线包预装所需模型，无需联网。GPLv3 与第三方许可见下方。"
                             } else "Cyletix 维护开发的开源输入法。支持全拼、双拼、九键、十四键与自建合并键，以及五笔、仓颉、注音、日语、英文与拆字；提供本地手写、滑行输入、离线语音识别、拍照识字与实时字幕。核心打字与本地模型完全离线运行，在线语音、文本校正、翻译、剪贴板跨设备同步与更新检查仅在主动开启或触发时联网。基于 Rime 引擎，遵循 GNU GPLv3 开源协议。",
                             fontSize = 13.sp,
                             lineHeight = 19.sp,
@@ -634,7 +634,7 @@ fun PrivacyPolicyContent(
                             .padding(16.dp)
                     ) {
                         Text(
-                            text = if (isJkswordOffline) "JKSwordIME 离线版隐私说明" else "CyIME 隐私策略",
+                            text = if (isJkswordOffline) "JKIME 离线版隐私说明" else "CyIME 隐私策略",
                             fontSize = 18.sp,
                             fontWeight = FontWeight.Bold
                         )
@@ -654,7 +654,7 @@ fun PrivacyPolicyContent(
                             )
                             PrivacySection(
                                 title = "开源与署名",
-                                content = "JKSwordIME 是 Cyletix 的 CyIME 的非官方修改版，遵循 GNU GPLv3。上游及第三方许可与鸣谢仍保留；本分支问题请向 jingkewsword 反馈。"
+                                content = "JKIME 是 Cyletix 的 CyIME 的非官方修改版，遵循 GNU GPLv3。上游及第三方许可与鸣谢仍保留；本分支问题请向 jingkewsword 反馈。"
                             )
                         } else {
                             PrivacySection(

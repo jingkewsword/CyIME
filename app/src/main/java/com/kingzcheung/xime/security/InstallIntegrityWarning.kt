@@ -37,7 +37,7 @@ private fun Context.warningPreferences() =
 fun InstallIntegrityWarning() {
     val context = LocalContext.current.applicationContext
     val isJkswordOffline = BuildConfig.BUILD_TYPE == "offline" &&
-        BuildConfig.APPLICATION_ID == "com.cyletix.cyime.jksword.offline"
+        BuildConfig.APPLICATION_ID == "com.jingkewsword.jkime.offline"
     val mode by produceState(WarningMode.HIDDEN) {
         value = withContext(Dispatchers.IO) {
             when {

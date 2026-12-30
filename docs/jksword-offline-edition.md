@@ -1,10 +1,10 @@
-# JKSword 离线输入法
+# JKIME 离线定制版
 
 基于 [CyIME](https://github.com/Cyletix/CyIME) 1.16.14（bd4631c）的 jingkewsword 个人离线修改版，不是 Cyletix 发布或签名的原版；原项目及其上游和第三方组件保留各自版权与许可证。本分支不替换上游 CyIME 的应用安装。
 
 ## 本次源码更新
 
-- 离线版版本号为 `1.16.14-jksword.6`（Android versionCode `20261666`）；沿用独立包名 `com.cyletix.cyime.jksword.offline`。
+- 离线版版本号为 `1.16.14-jksword.7`（Android versionCode `20261667`）；采用独立包名 `com.jingkewsword.jkime.offline`。
 - 离线版默认图标为 D1：黄、绿、蓝三片修长的悬浮切面叶，支持 Android 自适应图标；离线版图标及设置预览保持一致，普通版保留上游资源。
 - 本次提交仅含源码和矢量资源，不包含 APK、签名材料或模型文件。
 
@@ -28,7 +28,7 @@
 
 - 自签名不需要 GitHub 或应用商店。在 Android Studio 中用 **Build → Generate Signed App Bundle / APK → APK → Create new** 创建并保管自己的 keystore，以后每次重用这把签名密钥；命令行也可以用 Android SDK 的 `apksigner` 给已对齐的 APK 签名。密码和 keystore 不提交或上传仓库，另留一份私密备份。
 - 更新包须保持相同包名、相同签名证书，并提高 `versionCode`。安装前可用 `apksigner verify --print-certs` 对照两版的签名证书 SHA-256。有了固定签名，正常覆盖安装不需要每次导出或导入配置。
-- 已安装的私发测试包与自有密钥不同时，普通覆盖升级会被 Android 拒绝；如要换到自有密钥，先导出可备份的用户数据，确认备份可用，再进行一次卸载、重装、恢复。不要误卸载官方版。[Android 官方签名说明](https://developer.android.com/studio/publish/app-signing)
+- 自 .7 起使用新的独立包名，可与旧 .5/.6 及官方 CyIME 并存。先在旧版「备份与恢复」导出包含词库和学习记录的 ZIP，另保留可移植 JSON；安装完整版后通过引导导入 ZIP，启用新键盘并确认资料和离线模型可用，再按需卸载旧版。应用私有数据不会自动跨包迁移。以后保持新包名与同一签名证书即可覆盖升级。[Android 官方签名说明](https://developer.android.com/studio/publish/app-signing)
 
 ## 离线模型升级
 
@@ -45,6 +45,6 @@
 
 ## 未签名构建
 
-`python scripts/build-offline-full.py --expected-id com.cyletix.cyime.jksword.offline --unsigned`
+`python scripts/build-offline-full.py --expected-id com.jingkewsword.jkime.offline --unsigned`
 
 未签名 APK 是供后续签名的构建产物，不能直接安装。脚本验证最终包名、网络权限、ARM64 原生库与内置模型哈希；签名版另核对预期证书。手机上的听写、重排加载与拼写编辑需独立实机验收。

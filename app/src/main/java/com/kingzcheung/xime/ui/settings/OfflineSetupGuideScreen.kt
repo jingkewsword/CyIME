@@ -57,7 +57,7 @@ internal fun OfflineSetupGuideScreen(onDone: () -> Unit, onOpenRoute: ((String) 
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(20.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Text("个人离线版快速配置", style = MaterialTheme.typography.headlineSmall)
-        Text("JKSwordIME 基于 CyIME。本包没有联网权限，打字、候选重排和本地听写在设备上处理。这里的选择不会开启联网。")
+        Text("JKIME 基于 CyIME。本包没有联网权限，打字、候选重排和本地听写在设备上处理。这里的选择不会开启联网。")
         Text("默认保留已有设置；选好后点「应用选择」。不会删除模型或词库。", style = MaterialTheme.typography.bodyMedium)
         if (onOpenRoute != null) {
             OutlinedButton(onClick = { open(SettingsRoutes.Backup) }, enabled = !busy, modifier = Modifier.fillMaxWidth()) {
