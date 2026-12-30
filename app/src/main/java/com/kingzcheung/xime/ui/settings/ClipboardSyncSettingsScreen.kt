@@ -309,7 +309,7 @@ internal fun ClipboardExportSetting() {
             }
             busy = false
             message = result.fold(
-                { if (it == 0) "所选范围没有可导出的记录，已保存空文件" else "已导出 $it 条" },
+                { if (it == 0) "所选范围没有可导出的记录（已保存 0 条）" else "已导出 $it 条" },
                 { "导出失败：${it.message ?: "未知错误"}" },
             )
         }
