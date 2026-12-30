@@ -92,7 +92,7 @@ def main():
     p.add_argument("--expected-id", required=True, help="Fork-specific Android applicationId")
     p.add_argument("--stage-only", action="store_true", help="Download and verify model cache; do not build")
     p.add_argument("--unsigned", action="store_true", help="Build/verify an unsigned archive for later signing; not installable")
-    p.add_argument("--expected-certificate", default="6546d9ad282d513dbf4fe4c24d32154caa37b560d2d8d0b4d3e368ce6463a217")
+    p.add_argument("--expected-certificate", default="576193eccd4a76d8d4e083c3e3fb9552f07f6384311276d4cb4c49dba7334588")
     args = p.parse_args()
     repo = args.repo.resolve()
     if args.expected_id == "com.cyletix.cyime":
