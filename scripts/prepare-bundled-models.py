@@ -18,9 +18,14 @@ def digest(path):
 
 def catalog():
     models = []
+    source_root = ROOT / 'app/src/main/java/com/kingzcheung/xime'
+    mirrors = (source_root / 'model/DownloadMirrors.kt').read_text(encoding='utf-8')
+    mirror_constants = {'DownloadMirrors.' + n: v for n, v in
+                        re.findall(r'const val (\w+) = "([^"]+)"', mirrors)}
     for name in ('model/BuiltinModelCatalog.kt', 'speech/SpeechModelCatalog.kt'):
-        source = (ROOT / 'app/src/main/java/com/kingzcheung/xime' / name).read_text(encoding='utf-8')
+        source = (source_root / name).read_text(encoding='utf-8')
         constants = dict(re.findall(r'const val (\w+) = "([^"]+)"', source))
+        constants.update(mirror_constants)
         for block in source.split('ModelInfo(')[1:]:
             literal = re.match(r'"([^"]+)"', block)
             model_id = literal[1] if literal else constants.get(re.match(r'(\w+)', block)[1], '')
@@ -30,10 +35,15 @@ def catalog():
             # The URL is a literal or a catalog constant plus a literal (RELEASE + "translate-…"); files may list
             # download mirrors after the size.
             files = [dict(name=n, url=(constants[c] + u if c in constants else '') if c else u, sha256=s, size=int(z)) for n,c,u,s,z in
-                     re.findall(r'ModelFile\("([^"]+)", (?:(\w+) \+ )?"([^"]*)", "([^"]*)", (\d+)L[,)]', block)]
+                     re.findall(r'ModelFile\("([^"]+)", (?:([\w.]+) \+ )?"([^"]*)", "([^"]*)", (\d+)L[,)]', block)]
             archive = re.search(r'archiveUrl = "([^"]+)", sha256 = "([^"]+)"', block)
-            if model_id in INCLUDED and (not files or (not archive and any(not f['sha256'] or not f['url'] for f in files))):
-                raise ValueError(f'Unsupported/incomplete pinned catalog: {model_id}')
+            if model_id in INCLUDED:
+                if (not files or len(files) != block.count('ModelFile(') or
+                        len({f['name'] for f in files}) != len(files) or
+                        (not archive and any(not f['sha256'] or not f['url'] for f in files))):
+                    raise ValueError(f'Unsupported/incomplete pinned catalog: {model_id}')
+                if model_id == 'ochwpro' and {f['name'] for f in files} != {'ochwpro.onnx', 'char_index.json'}:
+                    raise ValueError('Incomplete Chinese handwriting model')
             models.append(dict(id=model_id, name=title[1] if title else model_id, version=version, files=files,
                                archive=archive.groups() if archive else None))
     # Only the explicitly included models are bundled; new catalog entries never join silently.

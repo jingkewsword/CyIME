@@ -8,6 +8,7 @@ if (bundleModels) {
         inputs.property("bundledModelIds", selected)
         inputs.files(rootProject.file("scripts/prepare-bundled-models.py"),
             file("src/main/java/com/kingzcheung/xime/model/BuiltinModelCatalog.kt"),
+            file("src/main/java/com/kingzcheung/xime/model/DownloadMirrors.kt"),
             file("src/main/java/com/kingzcheung/xime/speech/SpeechModelCatalog.kt"))
         outputs.dir(layout.buildDirectory.dir("generated/bundled-model-assets"))
     }
