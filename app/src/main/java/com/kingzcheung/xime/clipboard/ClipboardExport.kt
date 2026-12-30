@@ -22,8 +22,8 @@ internal object ClipboardExport {
     private fun time(millis: Long) = SimpleDateFormat("yyyy-MM-dd HH:mm", Locale.getDefault()).format(Date(millis))
 
     /** Fixed records first, then history; newest first within each. */
-    fun order(items: List<ClipboardItem>, includePinned: Boolean): List<ClipboardItem> =
-        items.filter { !it.isQuickSend && (includePinned || !it.isPinned) }
+    fun order(items: List<ClipboardItem>, includePinned: Boolean, range: ClipboardExportRange? = null): List<ClipboardItem> =
+        items.filter { !it.isQuickSend && (includePinned || !it.isPinned) && (range == null || it.timestamp in range) }
             .sortedWith(compareByDescending<ClipboardItem> { it.isPinned }.thenByDescending { it.timestamp })
 
     fun fileName(format: ClipboardExportFormat, now: Long): String =

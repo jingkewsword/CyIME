@@ -4,6 +4,7 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import org.json.JSONObject
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
+import org.junit.Assert.assertFalse
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.annotation.Config
@@ -53,4 +54,25 @@ class ClipboardExportTest {
         assertTrue(ClipboardExport.fileName(ClipboardExportFormat.MD, 0).endsWith(".md"))
         assertTrue(ClipboardExport.fileName(ClipboardExportFormat.JSON, 0).startsWith("CyIME剪贴板-"))
     }
+    @Test fun timeRangeAlsoFiltersPinnedAndKeepsOriginalOrderingWithoutMutatingHistory() {
+        val before = items.toList()
+        assertEquals(listOf(3L, 1L), ClipboardExport.order(items, true, ClipboardExportRange(100, 400)).map { it.id })
+        assertEquals(listOf(2L, 1L), ClipboardExport.order(items, true, ClipboardExportRange(50, 101)).map { it.id })
+        assertEquals(listOf(1L), ClipboardExport.order(items, false, ClipboardExportRange(50, 101)).map { it.id })
+        assertEquals(before, items)
+        assertTrue(ClipboardExport.order(items, true, ClipboardExportRange(401, 500)).isEmpty())
+    }
+
+    @Test fun filteredExportsKeepFormatsAndGroupMetadata() {
+        val selected = ClipboardExport.order(items, true, ClipboardExportRange(50, 101))
+        val json = StringWriter().also { ClipboardExport.write(selected, ClipboardExportFormat.JSON, it, 1000) { "工作" } }.toString()
+        assertEquals(2, JSONObject(json).getInt("count"))
+        assertEquals("工作", JSONObject(json).getJSONArray("items").getJSONObject(0).getString("group"))
+        val md = StringWriter().also { ClipboardExport.write(selected, ClipboardExportFormat.MD, it, 1000) { "工作" } }.toString()
+        assertTrue(md.contains("（分组 工作）"))
+        assertFalse(md.contains("新的历史"))
+        val txt = StringWriter().also { ClipboardExport.write(selected, ClipboardExportFormat.TXT, it, 1000) }.toString()
+        assertEquals("我的地址\n\n----------\n\n旧的历史", txt)
+    }
+
 }
