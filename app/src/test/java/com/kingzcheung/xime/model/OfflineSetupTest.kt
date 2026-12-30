@@ -3,6 +3,7 @@ package com.kingzcheung.xime.model
 import android.content.Context
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import com.kingzcheung.xime.settings.CandidateCommentMode
 import com.kingzcheung.xime.settings.InputLayout
 import com.kingzcheung.xime.settings.MigalaNineKey
 import com.kingzcheung.xime.settings.SettingsPreferences
@@ -48,6 +49,24 @@ class OfflineSetupTest {
         val expected = CursorChoices.withSpaceHold(before, SpaceHoldAction.VOICE_TOGGLE)
         OfflineSetup.apply(context, OfflineSetupChoices(holdVoice = true))
         assertEquals(expected, KeyboardInputPreferences.read(context))
+    }
+
+    @Test fun frequentChoicesUseExistingPreferencesWithoutChangingOtherGestures() = runBlocking {
+        val before = KeyboardInputPreferences.read(context)
+        val commentContent = SettingsPreferences.candidateCommentContent(context)
+        OfflineSetup.apply(context, OfflineSetupChoices(spaceSwipeZero = true,
+            candidateComments = CandidateCommentMode.HIDE, symbolRecentFirst = true))
+        assertEquals(before.copy(t9SpaceSwipeUpZero = true), KeyboardInputPreferences.read(context))
+        assertEquals(CandidateCommentMode.HIDE, SettingsPreferences.candidateCommentMode(context))
+        assertEquals(commentContent, SettingsPreferences.candidateCommentContent(context))
+        assertTrue(SettingsPreferences.isSymbolRecentFirstEnabled(context))
+
+        OfflineSetup.apply(context, OfflineSetupChoices(spaceSwipeZero = false,
+            candidateComments = CandidateCommentMode.AUTO, symbolRecentFirst = false, holdVoice = true))
+        assertEquals(CursorChoices.withSpaceHold(before.copy(t9SpaceSwipeUpZero = false), SpaceHoldAction.VOICE_TOGGLE),
+            KeyboardInputPreferences.read(context))
+        assertEquals(CandidateCommentMode.AUTO, SettingsPreferences.candidateCommentMode(context))
+        assertFalse(SettingsPreferences.isSymbolRecentFirstEnabled(context))
     }
 
     @Test fun migalaVariantsRemainDistinctSchemesOnNineKeyLayout() {

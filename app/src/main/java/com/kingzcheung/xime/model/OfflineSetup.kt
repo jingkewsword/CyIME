@@ -18,6 +18,9 @@ internal data class OfflineSetupChoices(
     val sameDirection: Boolean? = null,
     val holdVoice: Boolean = false,
     val bindNaturalCode: Boolean = false,
+    val spaceSwipeZero: Boolean? = null,
+    val candidateComments: CandidateCommentMode? = null,
+    val symbolRecentFirst: Boolean? = null,
 ) {
     val canBindNaturalCode: Boolean get() = bindLayout && MigalaNineKey.isMigala(schema)
     val pairNaturalCode: Boolean get() = canBindNaturalCode && bindNaturalCode
@@ -80,9 +83,15 @@ internal object OfflineSetup {
                 SettingsPreferences.setSttOnlineCorrection(app, false)
             }
         }
-        choices.sameDirection?.let { same ->
-            KeyboardInputPreferences.read(app).copy(reverseSymbolSwipe = same).save(app)
+        if (choices.sameDirection != null || choices.spaceSwipeZero != null || choices.holdVoice) {
+            val current = KeyboardInputPreferences.read(app)
+            val gestures = current.copy(
+                reverseSymbolSwipe = choices.sameDirection ?: current.reverseSymbolSwipe,
+                t9SpaceSwipeUpZero = choices.spaceSwipeZero ?: current.t9SpaceSwipeUpZero,
+            )
+            (if (choices.holdVoice) CursorChoices.withSpaceHold(gestures, SpaceHoldAction.VOICE_TOGGLE) else gestures).save(app)
         }
-        if (choices.holdVoice) CursorChoices.withSpaceHold(KeyboardInputPreferences.read(app), SpaceHoldAction.VOICE_TOGGLE).save(app)
+        choices.candidateComments?.let { SettingsPreferences.setCandidateCommentMode(app, it) }
+        choices.symbolRecentFirst?.let { SettingsPreferences.setSymbolRecentFirstEnabled(app, it) }
     }
 }

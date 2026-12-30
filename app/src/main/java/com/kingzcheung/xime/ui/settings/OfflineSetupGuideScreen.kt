@@ -11,6 +11,10 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
 import com.kingzcheung.xime.model.*
+import com.kingzcheung.xime.settings.CandidateCommentMode
+import com.kingzcheung.xime.settings.SettingsPreferences
+import com.kingzcheung.xime.ui.keyboard.KeyboardInputPreferences
+import com.kingzcheung.xime.ui.keyboard.SpaceHoldAction
 import com.kingzcheung.xime.ui.i18n.Text
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
@@ -29,6 +33,12 @@ internal fun OfflineSetupGuideScreen(onDone: () -> Unit, onOpenRoute: ((String) 
     var voice by rememberSaveable { mutableStateOf<String?>(null) }
     var sameDirection by rememberSaveable { mutableStateOf<Boolean?>(null) }
     var holdVoice by rememberSaveable { mutableStateOf(false) }
+    var spaceSwipeZero by rememberSaveable { mutableStateOf<Boolean?>(null) }
+    var candidateComments by rememberSaveable { mutableStateOf<CandidateCommentMode?>(null) }
+    var symbolRecentFirst by rememberSaveable { mutableStateOf<Boolean?>(null) }
+    val currentGestures = remember { KeyboardInputPreferences.read(context) }
+    val currentComments = remember { SettingsPreferences.candidateCommentMode(context) }
+    val currentSymbols = remember { SettingsPreferences.isSymbolRecentFirstEnabled(context) }
     var available by remember { mutableStateOf<Set<String>?>(null) }
     var candidateStatus by remember { mutableStateOf("正在检查本地模型…") }
     var busy by remember { mutableStateOf(false) }
@@ -103,16 +113,35 @@ internal fun OfflineSetupGuideScreen(onDone: () -> Unit, onOpenRoute: ((String) 
             Text(candidateStatus)
             Text("它沿用 CyIME 的整句选词功能，无需另开联网开关。模型管理沿用原有设置。")
             Text("常用手势（可选）", style = MaterialTheme.typography.titleMedium)
-            OfflineChoice("保留当前角标滑动方向", sameDirection == null, !busy) { sameDirection = null }
+            OfflineChoice("保留当前角标滑动方向（${if (currentGestures.reverseSymbolSwipe) "同向" else "反向"}）", sameDirection == null, !busy) { sameDirection = null }
             OfflineChoice("同向：上滑输入上方字符", sameDirection == true, !busy) { sameDirection = true }
             OfflineChoice("反向：下滑输入上方字符", sameDirection == false, !busy) { sameDirection = false }
             Text("角标方向在启用角标滑动的键盘上生效；不会开启原本关闭的滑动功能。")
-            OfflineChoice("长按空格说话，松手结束", holdVoice, !busy) { holdVoice = !holdVoice }
-            Text("此选项会替换空格原有长按动作。空格兼 0 只接管等待韵母时的轻点；语音中的取消手势仍由语音设置控制。")
+            Text("九键空格滑动输入 0（当前${onOff(currentGestures.t9SpaceSwipeUpZero)}）", style = MaterialTheme.typography.titleSmall)
+            OfflineToggleChoices(spaceSwipeZero, !busy, "offline-setup-space-zero") { spaceSwipeZero = it }
+            val selectedDirection = currentGestures.copy(reverseSymbolSwipe = sameDirection ?: currentGestures.reverseSymbolSwipe)
+            Text("九键未打字时，空格${if (selectedDirection.t9SpaceZeroSwipesDown) "下滑" else "上滑"}打 0。" +
+                "不影响米旮旯三空格兼 0 的轻点输入，也不影响按住说话后的取消手势。")
+            val holdLabel = if (currentGestures.effectiveSpaceHold == SpaceHoldAction.VOICE_TOGGLE) "按住说话" else currentGestures.effectiveSpaceHold.label
+            OfflineChoice("长按空格说话，松手结束（当前：$holdLabel）", holdVoice, !busy) { holdVoice = !holdVoice }
+            Text("勾选会替换空格原有长按动作；不勾选则保留。")
+            Text("候选与符号（可选）", style = MaterialTheme.typography.titleMedium)
+            Text("候选注释（当前：${commentLabel(currentComments)}）", style = MaterialTheme.typography.titleSmall)
+            SettingsSegmented(listOf<CandidateCommentMode?>(null) + CandidateCommentMode.entries,
+                candidateComments, { if (it == null) "保留" else commentLabel(it) }, "offline-setup-candidate-comments",
+                enabled = !busy) { candidateComments = it }
+            Text("仅调整注释的显示方式，保留原有注释内容。")
+            Text("符号面板优先最近使用（当前${onOff(currentSymbols)}）", style = MaterialTheme.typography.titleSmall)
+            OfflineToggleChoices(symbolRecentFirst, !busy, "offline-setup-symbol-recent") { symbolRecentFirst = it }
+            Text("打开符号面板时优先显示最近使用，无记录时显示常用。")
             error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
             Button(enabled = !busy && available != null, modifier = Modifier.fillMaxWidth().testTag("offline-setup-apply"), onClick = {
                 busy = true; error = null
-                val choice = OfflineSetupChoices(schema, bind, speech, voice, sameDirection, holdVoice, bindNaturalCode)
+                val choice = OfflineSetupChoices(
+                    schema = schema, bindLayout = bind, speech = speech, voiceModel = voice,
+                    sameDirection = sameDirection, holdVoice = holdVoice, bindNaturalCode = bindNaturalCode,
+                    spaceSwipeZero = spaceSwipeZero, candidateComments = candidateComments, symbolRecentFirst = symbolRecentFirst,
+                )
                 scope.launch {
                     try {
                         withContext(Dispatchers.IO) { OfflineSetup.apply(context, choice) }
@@ -149,4 +178,18 @@ private fun OfflineChoice(label: String, selected: Boolean, enabled: Boolean, on
     OutlinedButton(onClick = onClick, enabled = enabled, modifier = Modifier.fillMaxWidth()) {
         Text((if (selected) "✓ " else "") + label)
     }
+}
+
+private fun onOff(enabled: Boolean): String = if (enabled) "开启" else "关闭"
+
+private fun commentLabel(mode: CandidateCommentMode): String = when (mode) {
+    CandidateCommentMode.AUTO -> "自动"
+    CandidateCommentMode.SHOW -> "显示"
+    CandidateCommentMode.HIDE -> "隐藏"
+}
+
+@Composable
+private fun OfflineToggleChoices(value: Boolean?, enabled: Boolean, tag: String, onSelect: (Boolean?) -> Unit) {
+    SettingsSegmented(listOf<Boolean?>(null, true, false), value,
+        { if (it == null) "保留" else onOff(it) }, tag, enabled = enabled, onSelect = onSelect)
 }
