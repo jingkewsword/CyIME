@@ -55,18 +55,24 @@ class OfflineSetupTest {
         val before = KeyboardInputPreferences.read(context)
         val commentContent = SettingsPreferences.candidateCommentContent(context)
         OfflineSetup.apply(context, OfflineSetupChoices(spaceSwipeZero = true, voiceSwipeCancel = true,
-            candidateComments = CandidateCommentMode.HIDE, symbolRecentFirst = true))
+            candidateComments = CandidateCommentMode.HIDE, symbolRecentFirst = true,
+            mergeExpandedCandidates = true, symbolReturnAfterPick = true))
         assertEquals(before.copy(t9SpaceSwipeUpZero = true, voiceSwipeCancel = true), KeyboardInputPreferences.read(context))
         assertEquals(CandidateCommentMode.HIDE, SettingsPreferences.candidateCommentMode(context))
         assertEquals(commentContent, SettingsPreferences.candidateCommentContent(context))
         assertTrue(SettingsPreferences.isSymbolRecentFirstEnabled(context))
+        assertTrue(SettingsPreferences.mergeExpandedCandidateBar(context))
+        assertTrue(SettingsPreferences.isSymbolReturnAfterPickEnabled(context))
 
         OfflineSetup.apply(context, OfflineSetupChoices(spaceSwipeZero = false,
-            candidateComments = CandidateCommentMode.AUTO, symbolRecentFirst = false, holdVoice = true))
+            candidateComments = CandidateCommentMode.AUTO, symbolRecentFirst = false, holdVoice = true,
+            mergeExpandedCandidates = false, symbolReturnAfterPick = false))
         assertEquals(CursorChoices.withSpaceHold(before.copy(t9SpaceSwipeUpZero = false, voiceSwipeCancel = true), SpaceHoldAction.VOICE_TOGGLE),
             KeyboardInputPreferences.read(context))
         assertEquals(CandidateCommentMode.AUTO, SettingsPreferences.candidateCommentMode(context))
         assertFalse(SettingsPreferences.isSymbolRecentFirstEnabled(context))
+        assertFalse(SettingsPreferences.mergeExpandedCandidateBar(context))
+        assertFalse(SettingsPreferences.isSymbolReturnAfterPickEnabled(context))
         OfflineSetup.apply(context, OfflineSetupChoices(voiceSwipeCancel = false))
         assertEquals(CursorChoices.withSpaceHold(before.copy(t9SpaceSwipeUpZero = false, voiceSwipeCancel = false), SpaceHoldAction.VOICE_TOGGLE),
             KeyboardInputPreferences.read(context))

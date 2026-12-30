@@ -22,6 +22,8 @@ internal data class OfflineSetupChoices(
     val candidateComments: CandidateCommentMode? = null,
     val symbolRecentFirst: Boolean? = null,
     val voiceSwipeCancel: Boolean? = null,
+    val mergeExpandedCandidates: Boolean? = null,
+    val symbolReturnAfterPick: Boolean? = null,
 ) {
     val canBindNaturalCode: Boolean get() = bindLayout && MigalaNineKey.isMigala(schema)
     val pairNaturalCode: Boolean get() = canBindNaturalCode && bindNaturalCode
@@ -95,5 +97,7 @@ internal object OfflineSetup {
         }
         choices.candidateComments?.let { SettingsPreferences.setCandidateCommentMode(app, it) }
         choices.symbolRecentFirst?.let { SettingsPreferences.setSymbolRecentFirstEnabled(app, it) }
+        choices.mergeExpandedCandidates?.let { SettingsPreferences.setMergeExpandedCandidateBar(app, it) }
+        choices.symbolReturnAfterPick?.let { SettingsPreferences.setSymbolReturnAfterPickEnabled(app, it) }
     }
 }

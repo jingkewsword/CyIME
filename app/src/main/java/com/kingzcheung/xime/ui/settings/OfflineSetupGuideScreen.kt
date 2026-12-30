@@ -37,9 +37,13 @@ internal fun OfflineSetupGuideScreen(onDone: () -> Unit, onOpenRoute: ((String) 
     var voiceSwipeCancel by rememberSaveable { mutableStateOf<Boolean?>(null) }
     var candidateComments by rememberSaveable { mutableStateOf<CandidateCommentMode?>(null) }
     var symbolRecentFirst by rememberSaveable { mutableStateOf<Boolean?>(null) }
+    var mergeExpandedCandidates by rememberSaveable { mutableStateOf<Boolean?>(null) }
+    var symbolReturnAfterPick by rememberSaveable { mutableStateOf<Boolean?>(null) }
     val currentGestures = remember { KeyboardInputPreferences.read(context) }
     val currentComments = remember { SettingsPreferences.candidateCommentMode(context) }
     val currentSymbols = remember { SettingsPreferences.isSymbolRecentFirstEnabled(context) }
+    val currentMerge = remember { SettingsPreferences.mergeExpandedCandidateBar(context) }
+    val currentReturn = remember { SettingsPreferences.isSymbolReturnAfterPickEnabled(context) }
     var available by remember { mutableStateOf<Set<String>?>(null) }
     var candidateStatus by remember { mutableStateOf("正在检查本地模型…") }
     var busy by remember { mutableStateOf(false) }
@@ -135,9 +139,15 @@ internal fun OfflineSetupGuideScreen(onDone: () -> Unit, onOpenRoute: ((String) 
                 candidateComments, { if (it == null) "保留" else commentLabel(it) }, "offline-setup-candidate-comments",
                 enabled = !busy) { candidateComments = it }
             Text("仅调整注释的显示方式，保留原有注释内容。")
+            Text("展开时合并候选栏（当前${onOff(currentMerge)}）", style = MaterialTheme.typography.titleSmall)
+            OfflineToggleChoices(mergeExpandedCandidates, !busy, "offline-setup-merge-candidates") { mergeExpandedCandidates = it }
+            Text("展开时从第一项开始排列候选词，顶部保留拼音和按钮。")
             Text("符号面板优先最近使用（当前${onOff(currentSymbols)}）", style = MaterialTheme.typography.titleSmall)
             OfflineToggleChoices(symbolRecentFirst, !busy, "offline-setup-symbol-recent") { symbolRecentFirst = it }
             Text("打开符号面板时优先显示最近使用，无记录时显示常用。")
+            Text("选完符号自动返回（当前${onOff(currentReturn)}）", style = MaterialTheme.typography.titleSmall)
+            OfflineToggleChoices(symbolReturnAfterPick, !busy, "offline-setup-symbol-return") { symbolReturnAfterPick = it }
+            Text("选完符号回到打字键盘，与符号页的锁按钮共用设置。")
             error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
             Button(enabled = !busy && available != null, modifier = Modifier.fillMaxWidth().testTag("offline-setup-apply"), onClick = {
                 busy = true; error = null
@@ -145,7 +155,8 @@ internal fun OfflineSetupGuideScreen(onDone: () -> Unit, onOpenRoute: ((String) 
                     schema = schema, bindLayout = bind, speech = speech, voiceModel = voice,
                     sameDirection = sameDirection, holdVoice = holdVoice, bindNaturalCode = bindNaturalCode,
                     spaceSwipeZero = spaceSwipeZero, candidateComments = candidateComments, symbolRecentFirst = symbolRecentFirst,
-                    voiceSwipeCancel = voiceSwipeCancel,
+                    voiceSwipeCancel = voiceSwipeCancel, mergeExpandedCandidates = mergeExpandedCandidates,
+                    symbolReturnAfterPick = symbolReturnAfterPick,
                 )
                 scope.launch {
                     try {
