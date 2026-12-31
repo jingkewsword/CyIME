@@ -301,7 +301,8 @@ fun CandidateBar(
     val autofillChips = if (state is CandidateBarState.Idle ||
         (state is CandidateBarState.ClipboardDisplay && !CandidateBarState.verificationCodeFirst(state))) inlineSuggestions
         else emptyList<Any>()
-    val glass = LocalKeyboardInputPreferences.current.frostedGlass
+    val inputPreferences = LocalKeyboardInputPreferences.current
+    val glass = inputPreferences.frostedGlass
     val glassEnabled = glass.enabled
     val themeSurface = com.kingzcheung.xime.ui.theme.LocalMaterialPalette.current?.surface
         ?: visuals.preeditBackgroundColor.takeUnless { it == Color.Unspecified || it.alpha == 0f }
@@ -315,14 +316,14 @@ fun CandidateBar(
     val panelOpacity = com.kingzcheung.xime.ui.theme.LocalSharedKeyboardBackdrop.current?.opacity
         ?: glassNormalized.backgroundOpacity
     // 浅色页亲手调过背景不透明度时，工具栏跟着键盘底色走，不再单独补厚（用户反馈 11-03）。
-    val stripBoost = if (glassEnabled && !glass.lightPanelCustom) glassStripBoostAlpha(panelOpacity, glassNormalized.keyOpacity) else 0f
-    val stripOpacity = frostedCandidateStripOpacity(glass, panelOpacity)
+    val stripOpacity = frostedCandidateStripOpacity(glass, panelOpacity, inputPreferences.clearGlassEnabled)
+    val stripBoost = glassStripBoostAlpha(panelOpacity, stripOpacity)
     val stripGlass = if (stripBoost > 0f) glass.copy(backgroundOpacity = stripOpacity) else glass
     val textSurface = remember(stripGlass, themeSurface, themeKey, shadowRadius, visuals.textColor, visuals.selectedTextColor, visuals.accentColor) {
         if (glassEnabled) resolveFrostedTextSurface(themeSurface, visuals.textColor,
             visuals.selectedTextColor, visuals.accentColor, stripGlass, themeKey, shadowRadius) else null
     }
-    val candidateTextHalo = LocalKeyboardInputPreferences.current.candidateTextHalo
+    val candidateTextHalo = inputPreferences.candidateTextHaloEnabled
     val suppressCandidateHalo = !candidateTextHalo && (state is CandidateBarState.ChineseCandidates ||
         state is CandidateBarState.EnglishCandidates || state is CandidateBarState.AssociationOnly)
     val protectedVisuals = visuals.withTextSurface(textSurface).let {
@@ -2349,11 +2350,17 @@ internal fun glassStripBoostAlpha(panelOpacity: Float, keyOpacity: Float): Float
 internal fun frostedCandidateStripOpacity(
     glass: com.kingzcheung.xime.settings.FrostedGlassConfig,
     sharedBackdropOpacity: Float? = null,
+    clearGlass: Boolean = false,
 ): Float {
     val normalized = glass.normalized()
     val rawPanel = sharedBackdropOpacity?.takeIf { it.isFinite() } ?: normalized.backgroundOpacity
     val panel = rawPanel.coerceIn(0f, 1f)
-    return if (glass.enabled && !glass.lightPanelCustom) maxOf(panel, normalized.keyOpacity) else panel
+    if (!glass.enabled || glass.lightPanelCustom) return panel
+    val base = maxOf(panel, normalized.keyOpacity)
+    // A slightly thicker uniform rail suits the clear material. Keep manually
+    // adjusted opacity and automatic readability corrections unchanged.
+    return if (clearGlass && normalized.backgroundOpacity == com.kingzcheung.xime.settings.FrostedGlassConfig.DEFAULT_BACKGROUND_OPACITY &&
+        panel == normalized.backgroundOpacity) maxOf(base, 0.76f) else base
 }
 
 /**
@@ -2741,8 +2748,9 @@ internal fun preeditTabColor(fallbackSurface: Color): Color {
     val shared = com.kingzcheung.xime.ui.theme.LocalSharedKeyboardBackdrop.current?.takeIf { it.windowRoot === root }
     val surface = (shared?.fallback ?: com.kingzcheung.xime.ui.theme.LocalMaterialPalette.current?.surface ?: fallbackSurface)
         .copy(alpha = 1f)
-    val glass = LocalKeyboardInputPreferences.current.frostedGlass
-    return if (glass.enabled) surface.copy(alpha = frostedCandidateStripOpacity(glass, shared?.opacity))
+    val inputPreferences = LocalKeyboardInputPreferences.current
+    val glass = inputPreferences.frostedGlass
+    return if (glass.enabled) surface.copy(alpha = frostedCandidateStripOpacity(glass, shared?.opacity, inputPreferences.clearGlassEnabled))
         else preeditBubbleColor(surface, Color.Unspecified, blurBehind = false)
 }
 

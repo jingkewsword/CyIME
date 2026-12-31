@@ -714,7 +714,7 @@ private fun LayoutDisplayPage(
                         mutableStateOf(SettingsPreferences.candidateTextHalo(context))
                     }
                     CandidateSwitchRow(
-                        "候选文字光晕", "在玻璃模式下为候选文字增加柔光托底，提高对比度。",
+                        "候选文字光晕", "在玻璃和液态玻璃模式下为候选文字增加柔光托底；清透玻璃始终不绘制此光晕。",
                         candidateTextHalo,
                         onCheckedChange = {
                             candidateTextHalo = it

@@ -288,7 +288,7 @@ private fun CandidatePageContent(
         if (glass.enabled) glassTextHalo(listOf(state.textColor), state.backgroundColor.copy(alpha = 1f),
             glass.normalized().backgroundOpacity) else null
     }
-    val candidateTextHalo = LocalKeyboardInputPreferences.current.candidateTextHalo
+    val candidateTextHalo = LocalKeyboardInputPreferences.current.candidateTextHaloEnabled
     val railHalo = halo.takeUnless { candidateTextHalo }
     val surface = modifier.fillMaxSize()
     Column((if (paintBackground) surface.keyboardPanelBackground(state.backgroundColor) else surface)

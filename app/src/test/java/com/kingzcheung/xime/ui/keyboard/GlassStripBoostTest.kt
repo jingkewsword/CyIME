@@ -9,6 +9,25 @@ import org.junit.Test
 
 /** 浅色玻璃的候选栏补到按键的厚度，不再透出后面深色应用（GitHub #40/#55，平板 11-01 复现）。 */
 class GlassStripBoostTest {
+    @Test fun clearGlassThickensOnlyDefaultRailAndPreservesOrdinaryGlass() {
+        val neutral = FrostedGlassConfig(enabled = true)
+        assertEquals(0.70f, frostedCandidateStripOpacity(neutral), 1e-4f)
+        assertEquals(0.76f, frostedCandidateStripOpacity(neutral, clearGlass = true), 1e-4f)
+        assertEquals(0.48f, frostedCandidateStripOpacity(neutral.copy(backgroundOpacity = 0.48f), clearGlass = true), 1e-4f)
+        assertEquals(0.70f, frostedCandidateStripOpacity(neutral.copy(lightPanelCustom = true), clearGlass = true), 1e-4f)
+        assertEquals(1f, frostedCandidateStripOpacity(neutral, sharedBackdropOpacity = 1f, clearGlass = true), 1e-4f)
+    }
+
+    @Test fun clearGlassOverridesHaloOnlyWhileItIsActive() {
+        val active = KeyboardInputPreferences(frostedGlass = FrostedGlassConfig(enabled = true),
+            clearGlass = true, candidateTextHalo = true)
+        assertEquals(false, active.candidateTextHaloEnabled)
+        assertEquals(true, active.candidateTextHalo)
+        assertEquals(true, active.copy(clearGlass = false).candidateTextHaloEnabled)
+        assertEquals(true, active.copy(frostedGlass = FrostedGlassConfig(enabled = false)).candidateTextHaloEnabled)
+        assertEquals(false, active.copy(clearGlass = false, candidateTextHalo = false).candidateTextHaloEnabled)
+    }
+
     @Test fun thinLightGlassStripReachesKeyOpacityWhileNewPresetNeedsNoBoost() {
         val thinLight = FrostedGlassConfig(enabled = true, backgroundOpacity = 0.2f, keyOpacity = 0.8f)
         val boost = glassStripBoostAlpha(thinLight.backgroundOpacity, thinLight.keyOpacity)

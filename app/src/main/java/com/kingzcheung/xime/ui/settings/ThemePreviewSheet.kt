@@ -32,6 +32,7 @@ import com.kingzcheung.xime.settings.FrostedGlassPreferences
 import com.kingzcheung.xime.ui.keyboard.LocalKeyboardInputPreferences
 import com.kingzcheung.xime.ui.keyboard.KeyboardInputPreferences
 import com.kingzcheung.xime.ui.keyboard.frostedKeyColor
+import com.kingzcheung.xime.ui.keyboard.clearGlassRim
 import com.kingzcheung.xime.ui.keyboard.legibleForTheme
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -368,7 +369,8 @@ internal fun ThemeKeyboardPreview(
                     accent = accent,
                     textColor = candidateTextColor,
                     selectedTextColor = selectedTextColor,
-                    barBackground = if (look?.candidateBarDistinctSurface == true) candidateBarBg else Color.Transparent,
+                    barBackground = if (LocalKeyboardInputPreferences.current.clearGlassEnabled) bgColor
+                        else if (look?.candidateBarDistinctSurface == true) candidateBarBg else Color.Transparent,
                     dividerColor = dividerColor,
                     isDark = isDark,
                     textSize = com.kingzcheung.xime.ui.keyboard.candidateBarTextSp(candidateTextSize),
@@ -534,12 +536,16 @@ private fun CandidateBarPreview(
     textSize: Int,
 ) {
     val look = currentThemeLook()
-    val glass = LocalKeyboardInputPreferences.current.frostedGlass
+    val preferences = LocalKeyboardInputPreferences.current
+    val glass = preferences.frostedGlass
+    val previewRailOpacity = com.kingzcheung.xime.ui.keyboard.frostedCandidateStripOpacity(glass, clearGlass = preferences.clearGlassEnabled)
+    val boost = com.kingzcheung.xime.ui.keyboard.glassStripBoostAlpha(glass.backgroundOpacity, previewRailOpacity)
     Column(
         modifier = Modifier
             .fillMaxWidth()
             .height(50.dp)
-            .background(if (glass.enabled) Color.Transparent else barBackground)
+            .background(if (!glass.enabled) barBackground else if (preferences.clearGlassEnabled)
+                barBackground.copy(alpha = boost) else Color.Transparent)
             .then(
                 if (!glass.enabled && look?.toolbarBottomHairline == true) {
                     Modifier.drawBehind {
@@ -694,7 +700,10 @@ private fun RowScope.PreviewSpaceKey(
             .fillMaxWidth()
             .then(shadowModifier)
             .clip(if (isCapsule) CircleShape else RoundedCornerShape(cornerRadius))
-            .background(frostedKeyColor(effectiveColor, textColor, glass)),
+            .background(frostedKeyColor(effectiveColor, textColor, glass))
+            .then(if (LocalKeyboardInputPreferences.current.clearGlassEnabled)
+                Modifier.clearGlassRim(if (isCapsule) 999.dp else cornerRadius, textColor.luminance() > .5f)
+                else Modifier),
         contentAlignment = Alignment.Center,
     ) {
         when (spaceStyle) {
@@ -816,7 +825,10 @@ private fun RowScope.PreviewKey(
             .fillMaxWidth()
             .then(shadowModifier)
             .clip(if (isCapsule) CircleShape else RoundedCornerShape(cornerRadius))
-            .background(frostedKeyColor(effectiveColor, textColor, glass)),
+            .background(frostedKeyColor(effectiveColor, textColor, glass))
+            .then(if (LocalKeyboardInputPreferences.current.clearGlassEnabled)
+                Modifier.clearGlassRim(if (isCapsule) 999.dp else cornerRadius, textColor.luminance() > .5f)
+                else Modifier),
         contentAlignment = Alignment.Center,
     ) {
         if (enterStyle == ThemeEnterStyle.SOFT_COMPOUND && !glass.enabled) {

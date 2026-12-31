@@ -89,9 +89,10 @@ private fun ThemeSettingsPage(
         lifecycleOwner.lifecycle.addObserver(observer)
         onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
     }
+    val darkPreferences = rememberKeyboardInputPreferences(true)
     val glass = FrostedGlassProfiles(
         rememberKeyboardInputPreferences(false).frostedGlass,
-        rememberKeyboardInputPreferences(true).frostedGlass,
+        darkPreferences.frostedGlass,
     )
     if (subPage == "icons") {
         IconSettingsContent(onBack = closeSubPage, onChanged = onThemeChanged)
@@ -184,10 +185,9 @@ private fun ThemeSettingsPage(
                     // 开着玻璃却看不出模糊的两种情况直接写在这里（11-26 OPPO 用户：「玻璃效果不生效」）：
                     // 背景是「我的图片」时图本来就不模糊；系统不给窗口模糊时只剩半透明。
                     val blurAvailable = rememberCrossWindowBlurAvailable()
-                    // 12-07：「玻璃效果」「液态玻璃」原来是两个开关，液态玻璃建在玻璃上（开它要先开玻璃、关玻璃它也关），
-                    // 其实是同一件事的三档。合成一行三选一：不透明 / 玻璃 / 液态玻璃；存的值不变。
                     val liquidOn = glass.dark.enabled && com.kingzcheung.xime.ui.theme.LiquidGlass.enabled(context)
-                    val material = when { !glass.dark.enabled -> 0; liquidOn -> 2; else -> 1 }
+                    val clearOn = darkPreferences.clearGlassEnabled
+                    val material = when { !glass.dark.enabled -> 0; liquidOn -> 2; clearOn -> 3; else -> 1 }
                     // 12-15 扁平主题和玻璃二选一：选着扁平主题时这一行停用，存的选择不动，换回别的主题照旧。
                     val themeAllowsGlass = FrostedGlassPreferences.themeAllowsGlass(context, uiState.colorTheme)
                     SettingsChoiceRow("玻璃效果", when {
@@ -197,16 +197,17 @@ private fun ThemeSettingsPage(
                             "背景是我的图片：图保持清楚，只有按键半透明"
                         !blurAvailable -> "系统没开窗口模糊：只半透明，不模糊"
                         material == 2 -> "半透明玻璃，按键加亮边，按住时变亮"
+                        material == 3 -> "轻薄亮边与清晰候选文字，不绘制候选光晕"
                         else -> "键盘变成半透明玻璃，换主题时保留"
                     }) {
                         Column {
-                            SettingsSegmented(listOf(0, 1, 2), if (themeAllowsGlass) material else 0,
-                                { when (it) { 0 -> "不透明"; 1 -> "玻璃"; else -> "液态玻璃" } }, "glass-material",
+                            SettingsSegmented(listOf(0, 1, 3, 2), if (themeAllowsGlass) material else 0,
+                                { when (it) { 0 -> "不透明"; 1 -> "玻璃"; 3 -> "清透玻璃"; else -> "液态玻璃" } }, "glass-material",
                                 enabled = themeAllowsGlass,
-                                key = { when (it) { 0 -> "off"; 1 -> "glass"; else -> "liquid" } }) { next ->
+                                key = { when (it) { 0 -> "off"; 1 -> "glass"; 3 -> "clear"; else -> "liquid" } }) { next ->
                                 changeAppearance(context, onThemeChanged) {
                                     if ((next > 0) != glass.dark.enabled) FrostedGlassPreferences.saveProfiles(context, glass.withEnabled(next > 0))
-                                    SettingsPreferences.setGlassLiquid(context, next == 2)
+                                    SettingsPreferences.setGlassMaterialLayers(context, clear = next == 3, liquid = next == 2)
                                 }
                             }
                             // 液态玻璃叠在玻璃上，表里只记多出来的那部分，这里要两样加起来（#1291）。

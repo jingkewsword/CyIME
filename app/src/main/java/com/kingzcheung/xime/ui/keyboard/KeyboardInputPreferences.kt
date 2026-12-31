@@ -295,6 +295,7 @@ data class KeyboardInputPreferences(
     val greekLetters: Boolean = true,
     val cylmLongAlternative: Boolean = false,
     val frostedGlass: FrostedGlassConfig = FrostedGlassConfig(),
+    val clearGlass: Boolean = false,
     /**
      * 存着的那份里只用来换算旧版本（[migrateCornerModes]）；键盘上用的那份由 [forSlideKeyboard] 按这个键盘的 [CornerMode] 写好
      * （「滑动＋长按」= LONG_PRESS）。要改角标方式走 [withCornerMode]，不要直接 copy 这一项。
@@ -415,6 +416,8 @@ data class KeyboardInputPreferences(
     /** 固定键盘按键区左右两边不触发系统边缘手势（返回、侧边栏），默认关（11-20 荣耀用户：边缘手势吞掉贴边按键）。 */
     val edgeGestureExclusion: Boolean = false,
 ) {
+    internal val clearGlassEnabled: Boolean get() = frostedGlass.enabled && clearGlass
+    internal val candidateTextHaloEnabled: Boolean get() = candidateTextHalo && !clearGlassEnabled
     internal val showCodeInCandidateBar: Boolean get() = showPreeditPreview &&
         com.kingzcheung.xime.service.TerminalEditor.inputTextLocation { inputTextLocation } == SettingsPreferences.INPUT_TEXT_CANDIDATE_BAR
     /** 拼音贴在键盘边框上（圆角小签、贴边方块、顶上一行三种），不是浮着的气泡。 */
@@ -633,7 +636,7 @@ data class KeyboardInputPreferences(
         const val QWERTY_SEMICOLON_KEY = "qwerty_semicolon_key"
         internal val watchedKeys: Set<String> by lazy {
             setOf(CORNER_SYMBOL_INPUT_KEY, KeyEffectPreferences.HIGHLIGHT, KeyEffectPreferences.GLOW, KeyEffectPreferences.ANIMATION, KeyEffectPreferences.CANDIDATE_MOTION, SettingsPreferences.KEY_SHOW_PRESS_BUBBLE,
-                SettingsPreferences.KEY_SHOW_PREEDIT_PREVIEW, SettingsPreferences.KEY_CANDIDATE_SWIPE_EXPAND, SettingsPreferences.KEY_MERGE_EXPANDED_CANDIDATE_BAR, SettingsPreferences.KEY_CANDIDATE_TEXT_HALO, SettingsPreferences.KEY_SENTENCE_DRAG_EDIT, SettingsPreferences.KEY_INLINE_PREEDIT_PREVIEW, SettingsPreferences.KEY_PREEDIT_STYLE, SettingsPreferences.KEY_PREEDIT_ALIGN, SettingsPreferences.KEY_INPUT_TEXT_LOCATION,
+                SettingsPreferences.KEY_SHOW_PREEDIT_PREVIEW, SettingsPreferences.KEY_CANDIDATE_SWIPE_EXPAND, SettingsPreferences.KEY_MERGE_EXPANDED_CANDIDATE_BAR, SettingsPreferences.KEY_CANDIDATE_TEXT_HALO, SettingsPreferences.KEY_GLASS_CLEAR, SettingsPreferences.KEY_GLASS_LIQUID, SettingsPreferences.KEY_SENTENCE_DRAG_EDIT, SettingsPreferences.KEY_INLINE_PREEDIT_PREVIEW, SettingsPreferences.KEY_PREEDIT_STYLE, SettingsPreferences.KEY_PREEDIT_ALIGN, SettingsPreferences.KEY_INPUT_TEXT_LOCATION,
                 SettingsPreferences.KEY_PREEDIT_BUBBLE_OPACITY, SettingsPreferences.KEY_PREEDIT_TONES,
                 com.kingzcheung.xime.settings.LetterSwipeBindings.CHINESE, com.kingzcheung.xime.settings.LetterSwipeBindings.ENGLISH,
                 com.kingzcheung.xime.settings.LetterSwipeBindings.T9,
@@ -780,6 +783,7 @@ data class KeyboardInputPreferences(
                 // 过透时自动加深到在白底和黑底上都看得清键面文字。
                 frostedGlass = FrostedGlassPreferences.read(context, isDark)
                     .legibleForTheme(SettingsPreferences.getKeyboardTheme(context), isDark),
+                clearGlass = SettingsPreferences.glassClear(context),
                 showPressBubble = SettingsPreferences.shouldShowPressBubble(context),
                 showPreeditPreview = SettingsPreferences.showPreeditPreview(context),
                 candidateSwipeExpand = SettingsPreferences.isCandidateSwipeExpand(context),

@@ -46,6 +46,23 @@ class FrostedGlassPreferencesTest {
         }
     }
 
+    @Test fun clearGlassAndLiquidLayersAreMutuallyExclusiveWithoutChangingOpacity() {
+        val before = FrostedGlassPreferences.readProfiles(context)
+        assertFalse(SettingsPreferences.glassClear(context))
+        SettingsPreferences.setGlassMaterialLayers(context, clear = true, liquid = false)
+        assertTrue(SettingsPreferences.glassClear(context))
+        assertFalse(SettingsPreferences.glassLiquid(context))
+        SettingsPreferences.setGlassLiquid(context, true)
+        assertFalse(SettingsPreferences.glassClear(context))
+        assertFalse(values[SettingsPreferences.KEY_GLASS_CLEAR] as Boolean)
+        assertTrue(SettingsPreferences.glassLiquid(context))
+        SettingsPreferences.setGlassMaterialLayers(context, clear = true, liquid = false)
+        SettingsPreferences.setGlassMaterialLayers(context, clear = false, liquid = false)
+        assertFalse(SettingsPreferences.glassClear(context))
+        assertFalse(SettingsPreferences.glassLiquid(context))
+        assertEquals(before, FrostedGlassPreferences.readProfiles(context))
+    }
+
     private fun legacy(config: FrostedGlassConfig) {
         values[FrostedGlassPreferences.KEY_BLUR_RADIUS] = config.blurRadiusDp
         values[FrostedGlassPreferences.KEY_BACKGROUND_OPACITY] = config.backgroundOpacity

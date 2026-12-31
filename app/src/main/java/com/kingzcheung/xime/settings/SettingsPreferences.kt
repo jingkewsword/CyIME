@@ -43,7 +43,19 @@ object SettingsPreferences {
     fun glassLiquid(context: Context): Boolean =
         getPrefs(context).getBoolean(KEY_GLASS_LIQUID, false)
     fun setGlassLiquid(context: Context, enabled: Boolean) {
-        getPrefs(context).edit().putBoolean(KEY_GLASS_LIQUID, enabled).apply()
+        getPrefs(context).edit().putBoolean(KEY_GLASS_LIQUID, enabled).apply {
+            if (enabled) putBoolean(KEY_GLASS_CLEAR, false)
+        }.apply()
+    }
+
+    const val KEY_GLASS_CLEAR = "glass_clear"
+    fun glassClear(context: Context): Boolean =
+        getPrefs(context).getBoolean(KEY_GLASS_CLEAR, false) && !glassLiquid(context)
+
+    fun setGlassMaterialLayers(context: Context, clear: Boolean, liquid: Boolean) {
+        require(!clear || !liquid)
+        getPrefs(context).edit().putBoolean(KEY_GLASS_CLEAR, clear)
+            .putBoolean(KEY_GLASS_LIQUID, liquid).apply()
     }
     /**
      * 「液态玻璃强度」：standard（默认，就是加这一项之前的样子）／strong／strongest，
