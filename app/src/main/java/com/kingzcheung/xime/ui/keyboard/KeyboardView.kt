@@ -2046,24 +2046,27 @@ fun KeyboardView(
             }
             // 候选状态只在候选栏自己的组合范围里读：每次按键只重组候选栏，不再连带整块键盘
             // （Box/Column 是内联的，在外层读候选状态会让整个键盘一起重组）。
-            fun wantsMergedCandidateStrip(cs: CandidateState): Boolean =
+            fun wantsMergedCandidatePanel(cs: CandidateState): Boolean =
                 inputPreferences.mergeExpandedCandidateBar && candidatePageExpanded &&
                     page !is KeyboardPage.Overlay && !state.isAsciiMode &&
-                    state.inputProfile.language == InputLanguage.CHINESE && cs.isComposing &&
+                    state.inputProfile.language == InputLanguage.CHINESE &&
                     !cs.showsCalculator && !cs.isShowingRecentClipboard && cs.pendingEnglishText.isEmpty() &&
-                    cs.associationCandidates.isEmpty() &&
                     sentenceEdit == null && !singleCharFilter && strokeCode.isEmpty() &&
                     !isHandwritingPage && !showHandwritingCandidates &&
                     glideRimePreview.value == null && glideEnglishPreview.value == null
+
+            fun wantsMergedCandidateStrip(cs: CandidateState): Boolean =
+                wantsMergedCandidatePanel(cs) && cs.isComposing && cs.associationCandidates.isEmpty()
 
             val renderCandidateBar: @Composable (KeyboardPage) -> Unit = { barPage ->
             val cs = candidateState.value
             val wantsMergedStrip = wantsMergedCandidateStrip(cs)
             val mergeCandidateStrip = useMergedCandidateStrip(wantsMergedStrip, cs)
+            val mergeAssociationStrip = useMergedAssociationStrip(wantsMergedCandidatePanel(cs), cs)
             // Full-list mode is unchanged except while the opted-in panel has no current data to take over.
             val expandedDataMode = (candidatePageExpanded || candidateStripExtended) &&
-                cs.expandedCandidatesLoaded && (!wantsMergedStrip || mergeCandidateStrip)
-            SideEffect { if (mergeCandidateStrip) visibleBarUsesExpanded = false }
+                cs.expandedCandidatesLoaded && !mergeAssociationStrip && (!wantsMergedStrip || mergeCandidateStrip)
+            SideEffect { if (mergeCandidateStrip || mergeAssociationStrip) visibleBarUsesExpanded = false }
 
             val strokeActive = expandedStrokeFilterShown(
                 isAsciiMode = state.isAsciiMode,
@@ -2349,7 +2352,7 @@ fun KeyboardView(
                 },
                 page = barPage,
                 candidatePageExpanded = candidatePageExpanded,
-                hideCandidateWords = mergeCandidateStrip,
+                hideCandidateWords = mergeCandidateStrip || mergeAssociationStrip,
                 strokeFilterLabel = "",
                 strokePreedit = if (strokeActive) candidateStrokeLabel(strokeCode) else "",
                 // #860 改局部时左边总有一个写着「取消」的键：放弃这次修改，回到改之前的整句（不上屏、不清空）。
@@ -2378,13 +2381,15 @@ fun KeyboardView(
                 ),
                 callbacks = CandidateBarCallbacks(
                     onVisibleCandidatesChanged = {
-                        if (!mergeCandidateStrip) {
+                        if (!mergeCandidateStrip && !mergeAssociationStrip) {
                             visibleBarCandidates = it
                             visibleBarCandidateRevision = cs.engineRevision
                             visibleBarUsesExpanded = expandedDataMode
                         }
                     },
-                    onVisibleAssociationsChanged = { visibleBarAssociations = it },
+                    onVisibleAssociationsChanged = {
+                        if (!mergeAssociationStrip) visibleBarAssociations = it
+                    },
                     onReorderToolbar = if (inlineEditor.active) null else callbacks.onUpdateToolbarButtons?.let { save ->
                         { ids -> save(reorderVisibleToolbar(state.toolbarButtons, ids)) }
                     },
@@ -2743,6 +2748,7 @@ fun KeyboardView(
                 val expandedAuxActive = com.kingzcheung.xime.rime.AuxCodeComments.isActive
                 val wantsMergedStrip = wantsMergedCandidateStrip(cs)
                 val mergeCandidateStrip = useMergedCandidateStrip(wantsMergedStrip, cs)
+                val mergeAssociationStrip = useMergedAssociationStrip(wantsMergedCandidatePanel(cs), cs)
                 val expandedJapaneseCandidateReadings = rememberJapaneseCandidateReadings()
                 val glossExpandedJapanese = !state.isAsciiMode && state.inputProfile.language == InputLanguage.JAPANESE &&
                     expandedJapaneseCandidateReadings
@@ -2776,6 +2782,7 @@ fun KeyboardView(
                 // Merged mode falls back to the current strip while loading, never a previous full panel.
                 val usePreviousFrame = !wantsMergedStrip && !expandedReady && cs.candidates.isNotEmpty()
                 val expandedEntries = when {
+                    mergeAssociationStrip -> emptyList()
                     wantsMergedStrip && !expandedReady -> emptyList()
                     usePreviousFrame -> lastExpandedFrame.second
                     else -> currentEntries
@@ -2797,7 +2804,8 @@ fun KeyboardView(
                             split = inputPreferences.splitKeyboardEnabled && supportsSplitKeyboard(state.currentSchemaId, ascii))
                     }
                 }
-                val barAssociationCount = visibleBarAssociations.size
+                // 合并时联想从第一项开始，显示和点选共用这个偏移，不依赖候选栏上一帧的回报。
+                val barAssociationCount = if (mergeAssociationStrip) 0 else visibleBarAssociations.size
                 // 栏里的联想序号：英文打字时第一个是已打的原词（[associationWordAt] 同一规矩），展开页接着往下排。
                 val barAssociationWords = if (cs.showsTypedEnglishWord)
                     listOf(cs.pendingEnglishText) + visibleAssociations else visibleAssociations
@@ -2826,7 +2834,7 @@ fun KeyboardView(
                                 if (!strokeActive || strokeTable!!.matches(word.text, strokeCode)) CandidateEntry(word.text, globalIndex = index) else null
                             }
                         } ?: expandedEntries,
-                        barHasCandidates = !mergeCandidateStrip && sentenceEdit == null && visibleBarCandidates.isNotEmpty(),
+                        barHasCandidates = !mergeCandidateStrip && !mergeAssociationStrip && sentenceEdit == null && visibleBarCandidates.isNotEmpty(),
                         engineRevision = displayedExpandedRevision,
                         associationCandidates = if (sentenceEdit != null) emptyList() else barAssociationWords.drop(barAssociationCount),
                         // 笔画筛选仅在开启了「笔画与声调辅助」或「笔画辅助」时显示，关闭后不干扰双拼直接辅助或普通展开选词。

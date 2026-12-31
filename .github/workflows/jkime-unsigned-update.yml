@@ -83,7 +83,7 @@ jobs:
           badging = subprocess.check_output([str(tools/'aapt'), 'dump', 'badging', str(apk)], text=True)
           package, code, version = re.search(r"^package: name='([^']+)' versionCode='([^']+)' versionName='([^']+)'", badging, re.M).groups()
           assert package == 'com.jingkewsword.jkime.offline', package
-          assert re.fullmatch(r'[0-9]+\.[0-9]+\.[0-9]+-cyime-jk\.[0-9]+', version), version
+          assert re.fullmatch(r'[0-9]+\.[0-9]+\.[0-9]+-cyime-jk\.[0-9]+(?:\.[0-9]+)?', version), version
           permissions = subprocess.check_output([str(tools/'aapt'), 'dump', 'permissions', str(apk)], text=True)
           assert 'android.permission.INTERNET' not in permissions
           subprocess.run([str(tools/'zipalign'), '-c', '-P', '16', '4', str(apk)], check=True)

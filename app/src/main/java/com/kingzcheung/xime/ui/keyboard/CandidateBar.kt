@@ -322,7 +322,12 @@ fun CandidateBar(
         if (glassEnabled) resolveFrostedTextSurface(themeSurface, visuals.textColor,
             visuals.selectedTextColor, visuals.accentColor, stripGlass, themeKey, shadowRadius) else null
     }
-    val protectedVisuals = visuals.withTextSurface(textSurface)
+    val candidateTextHalo = LocalKeyboardInputPreferences.current.candidateTextHalo
+    val suppressCandidateHalo = !candidateTextHalo && (state is CandidateBarState.ChineseCandidates ||
+        state is CandidateBarState.EnglishCandidates || state is CandidateBarState.AssociationOnly)
+    val protectedVisuals = visuals.withTextSurface(textSurface).let {
+        if (suppressCandidateHalo) it.copy(textShadow = null) else it
+    }
     val configuration = LocalConfiguration.current
     val isLandscape = !isFloatingMode && configuration.orientation == android.content.res.Configuration.ORIENTATION_LANDSCAPE
     val horizontalPadding = 8.dp
@@ -469,11 +474,11 @@ fun CandidateBar(
         }
         is CandidateBarState.AssociationOnly -> {
             displayCandidates = emptyList()
-            // 展开时和打字候选一样：栏里能放几个放几个，展开页从放不下的那个接着排（用户 11-03：只显示一个「除」）。
-            displayAssociation = s.candidates.take(maxOf(PredictionManager.MAX_ASSOCIATION_COUNT, s.highlightIndex + 1))
+            displayAssociation = if (hideCandidateWords) emptyList()
+                else s.candidates.take(maxOf(PredictionManager.MAX_ASSOCIATION_COUNT, s.highlightIndex + 1))
             hasAnyMore = CandidateBarState.showsExpand(s)
             showLeftIcon = false
-            displayComments = s.comments
+            displayComments = if (hideCandidateWords) emptyList() else s.comments
         }
         is CandidateBarState.EnglishCandidates -> {
             displayCandidates = s.candidates.take(20)
@@ -657,7 +662,7 @@ fun CandidateBar(
                 else Modifier.height(44.dp))
             .padding(horizontal = horizontalPadding)
             // 玻璃太薄时字和图标垫反色光晕，宿主是黑是白都看得清（用户 10-31 黑色背景截图）。
-            .glassTextHalo(textSurface?.halo),
+            .glassTextHalo(textSurface?.halo.takeUnless { suppressCandidateHalo }),
         verticalArrangement = Arrangement.Center,
     ) {
         androidx.compose.runtime.CompositionLocalProvider(LocalPreeditToneText provides toneText) {
@@ -743,6 +748,7 @@ fun CandidateBar(
         val outerInsets = if (splitOuterX == null) 0f to 0f
             else splitBarOuterInsets(splitOuterX, barView.liveWindowPosition(barRootOrigin, barWindowLoc).x, barWidthPx.toFloat())
         androidx.compose.runtime.CompositionLocalProvider(
+            LocalCandidateControlHalo provides textSurface?.halo.takeIf { suppressCandidateHalo },
             LocalCandidateRowHeight provides candidateRowHeight,
             LocalArrangingToolbar provides ((page as? KeyboardPage.Overlay)?.route == OverlayRoute.ToolbarCustomize),
         ) {
@@ -1100,6 +1106,7 @@ fun CandidateBar(
                         modifier = Modifier
                             .width(30.dp)
                             .height(24.dp)
+                            .glassTextHalo(LocalCandidateControlHalo.current)
                             .clip(RoundedCornerShape(6.dp))
                             .background(
                                 if (isClearPressed) (if (protectedVisuals.isDarkTheme) Color.White.copy(alpha = 0.15f) else Color.Black.copy(

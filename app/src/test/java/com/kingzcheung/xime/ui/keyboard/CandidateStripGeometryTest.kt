@@ -2,6 +2,23 @@ package com.kingzcheung.xime.ui.keyboard
 import org.junit.Assert.assertEquals
 import org.junit.Test
 class CandidateStripGeometryTest {
+ @Test fun mergedAssociationsUseTheirOwnCompleteListAfterComposition() {
+  val words = listOf("世界", "朋友", "大家")
+  val composing = com.kingzcheung.xime.service.CandidateState(
+   candidates = listOf("你好"), inputText = "nihao", isComposing = true,
+  )
+  assertEquals(false, useMergedAssociationStrip(true, composing))
+  val committed = composing.copy(candidates = emptyList(), inputText = "", isComposing = false,
+   associationCandidates = words)
+  assertEquals(true, useMergedAssociationStrip(true, committed))
+  assertEquals(false, useMergedAssociationStrip(false, committed))
+  assertEquals(false, useMergedAssociationStrip(true, committed.copy(inputText = "n")))
+  assertEquals(false, useMergedAssociationStrip(true, committed.copy(candidates = listOf("你"))))
+  assertEquals(false, useMergedAssociationStrip(true, committed.copy(associationCandidates = emptyList())))
+  assertEquals(false, useMergedAssociationStrip(true, committed.copy(pendingEnglishText = "hello")))
+  assertEquals(false, useMergedAssociationStrip(true, committed.copy(deletionRecovery = words)))
+ }
+
  @Test fun mergedPageUsesTheCurrentFullListWithoutWaitingForAStripPrefix() {
   val state = com.kingzcheung.xime.service.CandidateState(
    candidates = listOf("输入", "输"),

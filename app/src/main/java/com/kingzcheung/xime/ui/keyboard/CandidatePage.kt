@@ -288,8 +288,11 @@ private fun CandidatePageContent(
         if (glass.enabled) glassTextHalo(listOf(state.textColor), state.backgroundColor.copy(alpha = 1f),
             glass.normalized().backgroundOpacity) else null
     }
+    val candidateTextHalo = LocalKeyboardInputPreferences.current.candidateTextHalo
+    val railHalo = halo.takeUnless { candidateTextHalo }
     val surface = modifier.fillMaxSize()
-    Column((if (paintBackground) surface.keyboardPanelBackground(state.backgroundColor) else surface).glassTextHalo(halo)) {
+    Column((if (paintBackground) surface.keyboardPanelBackground(state.backgroundColor) else surface)
+        .glassTextHalo(halo.takeIf { candidateTextHalo })) {
         BoxWithConstraints(modifier = Modifier.weight(1f).fillMaxWidth()) {
             val t9 = state.matchT9Geometry
             val qwerty = state.qwertyGeometry
@@ -314,12 +317,13 @@ private fun CandidatePageContent(
                     // 九键同音换字时没有可切换的拼音、符号或单字筛选，候选区用满左侧空位。
                     if (!t9 || railItems.isNotEmpty() || callbacks.onToggleSingleCharFilter != null) {
                         SizedExpandedLeftRail(state, callbacks, railItems, keyBg,
-                            Modifier.width(leftWidth).fillMaxHeight().testTag("candidate-left-rail"))
+                            Modifier.width(leftWidth).fillMaxHeight().glassTextHalo(railHalo).testTag("candidate-left-rail"))
                     }
                 } else {
                 Column(
                     modifier = Modifier.fillMaxHeight()
                         .width(leftRailWidth)
+                        .glassTextHalo(railHalo)
                         .testTag("candidate-left-rail")
                         .padding(vertical = 6.dp),
                     verticalArrangement = Arrangement.spacedBy(4.dp)
@@ -543,6 +547,7 @@ private fun CandidatePageContent(
                     modifier = Modifier
                         .fillMaxHeight()
                         .width(rightWidth)
+                        .glassTextHalo(railHalo)
                         .testTag("candidate-right-rail")
                         .padding(vertical = if (matchKeyboard) 0.dp else 6.dp),
                     horizontalAlignment = Alignment.End,

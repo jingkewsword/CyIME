@@ -768,6 +768,7 @@ object SettingsPreferences {
     private const val KEY_PAGE_SIZE = "page_size"
     private const val KEY_CANDIDATE_TEXT_SIZE = "candidate_text_size"
     const val KEY_EMPHASIZE_SELECTED_CANDIDATE = "emphasize_selected_candidate"
+    const val KEY_CANDIDATE_TEXT_HALO = "candidate_text_halo"
     const val KEY_MERGE_EXPANDED_CANDIDATE_BAR = "merge_expanded_candidate_bar"
     const val KEY_WIDE_CANDIDATE_SPACING = "wide_candidate_spacing"
     const val INPUT_TEXT_INPUT_BOX = "input_box"
@@ -949,6 +950,13 @@ object SettingsPreferences {
      */
     fun isWideCandidateSpacing(context: Context): Boolean =
         getPrefs(context).getBoolean(KEY_WIDE_CANDIDATE_SPACING, false)
+
+    fun candidateTextHalo(context: Context): Boolean =
+        getPrefs(context).getBoolean(KEY_CANDIDATE_TEXT_HALO, true)
+
+    fun setCandidateTextHalo(context: Context, enabled: Boolean) {
+        getPrefs(context).edit().putBoolean(KEY_CANDIDATE_TEXT_HALO, enabled).apply()
+    }
 
     fun mergeExpandedCandidateBar(context: Context): Boolean =
         getPrefs(context).getBoolean(KEY_MERGE_EXPANDED_CANDIDATE_BAR, false)

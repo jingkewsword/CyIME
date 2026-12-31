@@ -402,6 +402,7 @@ internal val SettingsSearchIndex: List<SettingsSearchEntry> = run {
         // 外观 › 候选词
         SettingsSearchEntry("候选字大小", candidates, candidatePage, "候选 字号 字体大小 文字大小"),
         SettingsSearchEntry("突出显示选中词", candidates, candidatePage, "首选词 首选字 候选字 选中 高亮 字重 加粗 太黑 太粗 粗细 浓度"),
+        SettingsSearchEntry("候选文字光晕", candidates, candidatePage, "候选 字体 外发光 发光 光晕 描边 阴影 玻璃 毛边"),
         SettingsSearchEntry("展开时合并候选栏", candidates, candidatePage, "候选 展开 合并 顶部 第一行 对齐 排列"),
         SettingsSearchEntry("候选词间距加宽", candidates, candidatePage, "候选 间距 间隔 太挤 密度 单字 宽松 分隔线 竖线"),
         // 11-09 反馈：有人按「取消候选按钮」「关闭候选按钮」找，记不住「候选栏」在前。

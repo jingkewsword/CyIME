@@ -710,6 +710,20 @@ private fun LayoutDisplayPage(
                     CandidateWeightSetting()
                     HorizontalDivider(Modifier.padding(start = 16.dp), thickness = 0.5.dp,
                         color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
+                    var candidateTextHalo by remember {
+                        mutableStateOf(SettingsPreferences.candidateTextHalo(context))
+                    }
+                    CandidateSwitchRow(
+                        "候选文字光晕", "在玻璃模式下为候选文字增加柔光托底，提高对比度。",
+                        candidateTextHalo,
+                        onCheckedChange = {
+                            candidateTextHalo = it
+                            SettingsPreferences.setCandidateTextHalo(context, it)
+                        },
+                        tag = "candidate-text-halo-setting",
+                    )
+                    HorizontalDivider(Modifier.padding(start = 16.dp), thickness = 0.5.dp,
+                        color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
 
                     var wideCandidateSpacing by remember {
                         mutableStateOf(SettingsPreferences.isWideCandidateSpacing(context))
@@ -746,7 +760,7 @@ private fun LayoutDisplayPage(
                         mutableStateOf(SettingsPreferences.mergeExpandedCandidateBar(context))
                     }
                     CandidateSwitchRow(
-                        "展开时合并候选栏", "展开时从第一项开始排列候选词，顶部保留拼音和按钮。",
+                        "展开时合并候选栏", "展开时中文组字候选与普通联想均从第一项开始排列，顶部保留拼音和按钮。",
                         mergeExpandedCandidateBar,
                         onCheckedChange = {
                             mergeExpandedCandidateBar = it

@@ -30,6 +30,9 @@ import com.kingzcheung.xime.platform.AndroidPlatform
  */
 internal data class GlassTextHalo(val color: Color, val alpha: Float)
 
+/** The candidate strip may keep control halos while drawing candidate text without one. */
+internal val LocalCandidateControlHalo = androidx.compose.runtime.staticCompositionLocalOf<GlassTextHalo?> { null }
+
 /** 第一次模糊：把一个词的笔画连成一整块（中文笔画内空约 1-2dp，字距 4dp 以内）。 */
 internal val GLASS_HALO_CORE_RADIUS = 4.dp
 /** 第二次模糊：块的边缘柔和过渡，看起来像玻璃在字后面厚了一点，而不是字上描了边。 */

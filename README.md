@@ -5,7 +5,7 @@
 
 **这是 jingkewsword 基于 [Cyletix/CyIME](https://github.com/Cyletix/CyIME) 1.16.14 制作的个人离线修改版，不是 Cyletix 发布或签名的安装包。** 本分支的问题请反馈到 [本仓库](https://github.com/jingkewsword/CyIME)。
 
-- 应用名：JKIME 离线定制版；包名：`com.jingkewsword.jkime.offline`；版本：`1.16.14-cyime-jk.7`。旧 .5/.6 可并存，先通过备份与恢复迁移数据。
+- 应用名：JKIME 离线定制版；包名：`com.jingkewsword.jkime.offline`；版本：`1.16.14-cyime-jk.7.1`。旧 .5/.6 可并存，先通过备份与恢复迁移数据。
 - 本分支适配九键米旮旯三双拼，保留九键全拼、26 键全拼及自然码。听写和候选重排均由 CyIME 原版提供；本分支的完整离线包预装所需模型，可直接离线使用。
 - 离线包不声明 `INTERNET`。使用独立 D1 图标；官方原版可以同时安装。
 - 符号面板可选择最近使用优先；中文候选支持输入「左、右、上下、等于」等名称追加符号，原文字候选保留。

@@ -1,5 +1,7 @@
 package com.kingzcheung.xime.ui.keyboard
 
+import com.kingzcheung.xime.service.isDeletionRecovery
+
 /** A candidate's transparent tap padding may cross an edge while its whole label still fits. */
 internal fun candidateLabelFits(offset: Int, size: Int, padding: Int, start: Int, end: Int): Boolean =
     offset + padding >= start && offset + size - padding <= end
@@ -113,6 +115,11 @@ internal fun remainingCandidates(
 // ExpandedCandidateLoader publishes data only for the owning engine revision.
 internal fun useMergedCandidateStrip(requested: Boolean, state: com.kingzcheung.xime.service.CandidateState): Boolean =
     requested && state.expandedCandidatesLoaded && state.expandedCandidates.isNotEmpty()
+
+/** 普通中文联想已是完整列表，合并展开无需等待组字候选加载。 */
+internal fun useMergedAssociationStrip(requested: Boolean, state: com.kingzcheung.xime.service.CandidateState): Boolean =
+    requested && !state.isComposing && state.inputText.isEmpty() && state.candidates.isEmpty() &&
+        state.associationCandidates.isNotEmpty() && state.pendingEnglishText.isEmpty() && !state.isDeletionRecovery
 
 /** 分体候选窗口：[range] 为显示的候选，前 [leftCount] 个排在中缝左边。 */
 internal data class CandidateWindowSplit(val range: IntRange, val leftCount: Int)
