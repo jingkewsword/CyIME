@@ -739,7 +739,13 @@ data class KeyboardInputPreferences(
                 val info = context.packageManager.getPackageInfo(context.packageName, 0)
                 info.firstInstallTime == info.lastUpdateTime
             }.getOrDefault(false) && !prefs.contains(KeySlides.SETS_KEY) && !prefs.contains(CORNER_SYMBOL_INPUT_KEY)
-            prefs.edit().putBoolean("reverse_symbol_swipe", fresh).apply()
+            val editor = prefs.edit().putBoolean("reverse_symbol_swipe", fresh)
+            // Before the first save, migrateCornerModes reads delete direction as an XOR
+            // with the legacy symbol direction. Preserve the first read on subsequent reads.
+            if (fresh && !prefs.getBoolean(CornerModes.MIGRATED_KEY, false)) {
+                editor.putBoolean(REVERSE_DELETE_SWIPE_KEY, !prefs.getBoolean(REVERSE_DELETE_SWIPE_KEY, false))
+            }
+            editor.apply()
             return fresh
         }
 

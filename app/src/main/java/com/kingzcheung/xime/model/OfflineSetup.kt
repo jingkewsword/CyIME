@@ -63,7 +63,12 @@ internal object OfflineSetup {
                 check(ModelManager.isModelReady(app, id)) { "本地模型尚未就绪，请检查存储空间后重试" }
             }
             val manager = AsrModelManager(app)
-            listOf(InputLanguage.CHINESE, InputLanguage.ENGLISH).forEach { manager.setModel(id, it) }
+            val choice = when (id) {
+                SpeechModelCatalog.SENSEVOICE -> ":sensevoice"
+                SpeechModelCatalog.PARAFORMER -> "paraformer:"
+                else -> error("语音模型不可用")
+            }
+            listOf(InputLanguage.CHINESE, InputLanguage.ENGLISH).forEach { manager.setManualDictation(it, choice) }
         }
         scheme?.let {
             // Enable through the existing deployment path, retaining all other schemes and their order.

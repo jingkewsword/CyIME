@@ -1,6 +1,10 @@
 package com.kingzcheung.xime.model
 
 import android.content.Context
+import com.kingzcheung.xime.settings.InputLanguage
+import com.kingzcheung.xime.speech.AsrModelManager
+import com.kingzcheung.xime.speech.SpeechModelCatalog
+import java.io.RandomAccessFile
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.kingzcheung.xime.settings.CandidateCommentMode
@@ -27,6 +31,38 @@ class OfflineSetupTest {
         val before = prefs.all.toMap()
         OfflineSetup.apply(context, OfflineSetupChoices())
         assertEquals(before, prefs.all)
+    }
+
+    @Test fun explicitModelOverridesManualAndAutomaticDictationOnlyWhenReady() = runBlocking {
+        val manager = AsrModelManager(context)
+        manager.setManualDictation(InputLanguage.CHINESE, "xstream:")
+        manager.setManualDictation(InputLanguage.JAPANESE, "zipformer-ja-int8:")
+        val sense = SpeechModelCatalog.SENSEVOICE
+        val para = SpeechModelCatalog.PARAFORMER
+        assertTrue(runCatching { OfflineSetup.apply(context, OfflineSetupChoices(voiceModel = sense)) }.isFailure)
+        assertEquals("xstream:", manager.manualDictation(InputLanguage.CHINESE))
+        assertNull(manager.manualDictation(InputLanguage.ENGLISH))
+
+        // Sparse files exercise the installed-file checks and backend selection, without decoding audio.
+        for (id in listOf(sense, para)) {
+            val dir = ModelStorage.getModelDir(context, id).apply { mkdirs() }
+            ModelManager.getModel(id)!!.files.forEach { file ->
+                RandomAccessFile(dir.resolve(file.name), "rw").use { it.setLength(file.sizeBytes.coerceAtLeast(1)) }
+            }
+            assertTrue(ModelManager.isModelReady(context, id))
+        }
+        for (id in listOf(sense, para)) {
+            if (id == para) manager.setManualDictation(InputLanguage.CHINESE, null)
+            OfflineSetup.apply(context, OfflineSetupChoices(voiceModel = id))
+            OfflineSetup.apply(context, OfflineSetupChoices())
+            for (language in listOf(InputLanguage.CHINESE, InputLanguage.ENGLISH)) {
+                assertEquals(if (id == sense) ":sensevoice" else "paraformer:", manager.manualDictation(language))
+                val selection = manager.selectionForLanguage(language)
+                assertEquals(id, selection.mode)
+                assertTrue(selection.ready)
+            }
+            assertEquals("zipformer-ja-int8:", manager.manualDictation(InputLanguage.JAPANESE))
+        }
     }
 
     @Test fun voiceChoiceUsesExistingLocalSettings() = runBlocking {
@@ -57,7 +93,7 @@ class OfflineSetupTest {
         OfflineSetup.apply(context, OfflineSetupChoices(spaceSwipeZero = true, voiceSwipeCancel = true,
             candidateComments = CandidateCommentMode.HIDE, symbolRecentFirst = true,
             mergeExpandedCandidates = true, symbolReturnAfterPick = true))
-        assertEquals(before.copy(t9SpaceSwipeUpZero = true, voiceSwipeCancel = true), KeyboardInputPreferences.read(context))
+        assertEquals(before.copy(t9SpaceSwipeUpZero = true, voiceSwipeCancel = true, mergeExpandedCandidateBar = true), KeyboardInputPreferences.read(context))
         assertEquals(CandidateCommentMode.HIDE, SettingsPreferences.candidateCommentMode(context))
         assertEquals(commentContent, SettingsPreferences.candidateCommentContent(context))
         assertTrue(SettingsPreferences.isSymbolRecentFirstEnabled(context))
