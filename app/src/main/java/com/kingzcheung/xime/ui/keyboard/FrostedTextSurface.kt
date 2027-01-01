@@ -20,6 +20,10 @@ internal data class FrostedTextSurface(
     val halo: GlassTextHalo? = null,
 )
 
+/** Suppress only the candidate backing. Preedit and controls keep the original surface. */
+internal fun FrostedTextSurface.forCandidates(preferences: KeyboardInputPreferences): FrostedTextSurface =
+    if (preferences.candidateTextHaloEnabled) this else copy(halo = null, shadow = null)
+
 internal val LocalFrostedTextSurface = staticCompositionLocalOf<FrostedTextSurface?> { null }
 
 internal fun CandidateBarVisuals.withTextSurface(surface: FrostedTextSurface?): CandidateBarVisuals =

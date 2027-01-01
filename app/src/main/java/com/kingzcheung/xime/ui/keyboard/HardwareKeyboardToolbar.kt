@@ -408,7 +408,13 @@ internal fun HardwareKeyboardToolbar(
                     } finally { dragging = null; gestureOrigin = null }
                 }
             }) {
-        CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr, LocalFrostedTextSurface provides textSurface) {
+        val preferences = rememberKeyboardInputPreferences()
+        val candidateVisible = showExpandedGrid || (showCandidateStrip && showCandidateContent && hasCandidates &&
+            statusText == null && !(compactStrip && moreExpanded))
+        val stripSurface = if (candidateVisible) textSurface?.forCandidates(preferences) else textSurface
+        val controlHalo = textSurface?.halo.takeIf { stripSurface?.halo == null }
+        CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr,
+            LocalFrostedTextSurface provides stripSurface, LocalCandidateControlHalo provides controlHalo) {
         Column(
             Modifier.absoluteOffset {
                 val origin = gestureOrigin ?: displayedOffset
@@ -425,7 +431,7 @@ internal fun HardwareKeyboardToolbar(
                 .graphicsLayer { alpha = overlapAlpha }
                 .clip(shape).then(surface?.invoke() ?: Modifier.background(backgroundColor))
                 .testTag("hardware-keyboard-toolbar").padding(padding)
-                .glassTextHalo(textSurface?.halo),
+                .glassTextHalo(stripSurface?.halo),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
             val symbolButtons: @Composable (Boolean) -> Unit = { isVertical ->
@@ -512,7 +518,7 @@ internal fun HardwareKeyboardToolbar(
             if (showPreeditHeader && !showExpandedGrid) {
                 Row(
                     Modifier.width(stripWidth).height(preeditHeaderHeight).padding(horizontal = 6.dp)
-                        .testTag("hardware-docked-preedit"),
+                        .testTag("hardware-docked-preedit").glassTextHalo(controlHalo),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     Box(Modifier.weight(1f), contentAlignment = Alignment.CenterStart) {
@@ -530,7 +536,7 @@ internal fun HardwareKeyboardToolbar(
                 }
                 DisposableEffect(Unit) { onDispose { candidateBoxInWindow = null } }
                 // 每打一个字候选换一批都会从下方滑上来，看着在抖（#1057）：跟「候选出现动效」走，默认关。
-                val candidateMotion = rememberKeyboardInputPreferences().candidateMotionEnabled
+                val candidateMotion = preferences.candidateMotionEnabled
                 Box(Modifier.weight(1f)
                     .onGloballyPositioned { candidateBoxInWindow = it.boundsInWindow() }
                     .testTag("hardware-docked-candidates")
@@ -544,7 +550,7 @@ internal fun HardwareKeyboardToolbar(
                 Box(Modifier.width(stripWidth)) {
                     val leading: (@Composable () -> Unit)? = if (preeditText.isNotEmpty()) {
                         {
-                            Box(Modifier.testTag("hardware-docked-preedit"), contentAlignment = Alignment.CenterStart) {
+                            Box(Modifier.testTag("hardware-docked-preedit").glassTextHalo(controlHalo), contentAlignment = Alignment.CenterStart) {
                                 PreeditLabel(preeditText, preeditVisuals, followTextTail = true)
                             }
                         }
@@ -723,7 +729,7 @@ private fun HardwareStripPreedit(maxWidth: Dp, content: @Composable () -> Unit) 
         val placeable = measurable.measure(Constraints(0, maxPx.coerceAtLeast(0), 0, constraints.maxHeight))
         slot[0] = hardwareGrowOnlyWidth(slot[0], placeable.width, 40.dp.roundToPx(), maxPx)
         layout(slot[0], placeable.height) { placeable.place(0, 0) }
-    }.padding(start = 4.dp).testTag("hardware-docked-preedit")) { content() }
+    }.padding(start = 4.dp).testTag("hardware-docked-preedit").glassTextHalo(LocalCandidateControlHalo.current)) { content() }
 }
 
 /** Like Gboard's pill: a plain icon in a full-size touch target; the circle shows only while pressed or on. */
@@ -745,7 +751,7 @@ internal fun HardwareToolbarAction(
             .semantics {
                 contentDescription = description; selected = active
                 if (voiceReady) stateDescription = VOICE_READY_DESCRIPTION
-            }.testTag(tag),
+            }.testTag(tag).glassTextHalo(LocalCandidateControlHalo.current),
         contentAlignment = Alignment.Center,
     ) {
         Box(Modifier.size(minOf(34.dp, size)).clip(CircleShape)
@@ -774,7 +780,7 @@ internal fun HardwareToolbarPunctuationAction(
             .alpha(if (enabled) 1f else 0.45f)
             .clickable(source, indication = null, enabled = enabled, role = Role.Button, onClick = onClick)
             .semantics { contentDescription = desc }
-            .testTag("hardware-toolbar-punctuation"),
+            .testTag("hardware-toolbar-punctuation").glassTextHalo(LocalCandidateControlHalo.current),
         contentAlignment = Alignment.Center,
     ) {
         Box(
@@ -810,7 +816,7 @@ internal fun HardwareToolbarSymbolAction(
         Modifier.width(itemWidth).height(itemHeight)
             .clickable(source, indication = null, role = Role.Button, onClick = onClick)
             .semantics { contentDescription = "输入符号 $symbol" }
-            .testTag("hardware-toolbar-symbol:$symbol"),
+            .testTag("hardware-toolbar-symbol:$symbol").glassTextHalo(LocalCandidateControlHalo.current),
         contentAlignment = Alignment.Center,
     ) {
         Box(
@@ -842,7 +848,7 @@ internal fun HardwareToolbarLanguageKey(
     androidx.compose.runtime.CompositionLocalProvider(LocalKeyboardInputActions provides actions) {
         Box(Modifier.size(size).semantics(mergeDescendants = true) {
             contentDescription = "当前语言：$label${if (capsLock) "，大写锁定已开启" else ""}，点按切换，长按选择语言"
-        }.testTag("hardware-toolbar-language")) {
+        }.testTag("hardware-toolbar-language").glassTextHalo(LocalCandidateControlHalo.current)) {
             LanguageKeyButton(onClick = onClick, backgroundColor = Color.Transparent, textColor = color,
                 languageLabel = label, fontSize = if (size <= 40.dp) 16.sp else 18.sp, shadowEnabled = false, shadowShapeRadius = 20.dp)
             if (capsLock) Text("⇪", Modifier.align(Alignment.TopEnd)
