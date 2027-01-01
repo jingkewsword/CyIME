@@ -63,6 +63,8 @@ import com.kingzcheung.xime.viewmodel.ModelItemState
 import com.kingzcheung.xime.viewmodel.PendingReplace
 import com.kingzcheung.xime.viewmodel.ModelManagementViewModel
 
+private val offlineModels = com.kingzcheung.xime.BuildConfig.BUILD_TYPE == "offline"
+
 /** 本地模型管理：列出已下载模型并提供删除入口（对齐本地方案页）。 */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -168,7 +170,7 @@ fun ModelLocalContent(
                     ModelSectionNote("模型在手机上运行，会耗电、发热。")
                 }
             }
-            if (com.kingzcheung.xime.BuildConfig.BUILD_TYPE != "offline") item(key = "model-auto-update") {
+            if (!offlineModels) item(key = "model-auto-update") {
                 SettingsSection(title = "自动更新") {
                     SettingsToggleItem(
                         icon = Icons.TwoTone.Update,
@@ -182,7 +184,7 @@ fun ModelLocalContent(
                     )
                 }
             }
-            item(key = "model-source") {
+            if (!offlineModels) item(key = "model-source") {
                 DownloadRegionSection(
                     region = uiState.downloadRegion,
                     detectedChina = uiState.detectedChina,
@@ -269,6 +271,7 @@ internal fun modelDeleteNote(context: android.content.Context, modelId: String):
         .firstOrNull { it.wordsModel == modelId } ?: return null
     if (letters.language !in com.kingzcheung.xime.settings.LanguagePreferences.enabled(context)) return null
     val name = letters.language.displayName
+    if (offlineModels) return "删除后如需继续使用${name}补全，请从本机重新导入词表。"
     return "${name}还开着，打${name}时会重新下载。"
 }
 
@@ -353,7 +356,7 @@ private fun ModelLocalRow(
     onDelete: () -> Unit,
 ) {
     val context = LocalContext.current
-    val updateNote = remember(item.model.id, item.installedVersion, autoUpdate) {
+    val updateNote = if (offlineModels) null else remember(item.model.id, item.installedVersion, autoUpdate) {
         com.kingzcheung.xime.model.ModelAutoUpdater.updateNote(context, item.model, item.installedVersion)
     }
     val keeps = com.kingzcheung.xime.model.SentenceModelGuarantee.keepsTier(item.model.id)
@@ -364,7 +367,7 @@ private fun ModelLocalRow(
             append(modelFormatSize(item.diskSize))
         }
         updateNote?.let { append(" · $it") }
-        if (keeps) append(" · 必须留一档，可下载别的档替换")
+        if (keeps) append(if (offlineModels) " · 必须留一档，可导入其他档替换" else " · 必须留一档，可下载别的档替换")
     }
     ModelRow(
         name = item.model.name,

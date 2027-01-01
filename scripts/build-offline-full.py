@@ -17,6 +17,11 @@ from zipfile import ZipFile
 ORIGIN = "https://github.com/Cyletix/CyIME/releases/download/models/"
 MIRROR = "https://www.modelscope.cn/models/Cyletix/cyime-model/resolve/master/models/sentence/"
 RIME = "app/src/main/assets/rime_chinese"
+BUNDLED_IDS = ("sensevoice-multilingual-int8", "paraformer-zh-en-int8", "ochwpro")
+HANDWRITING = {
+    "ochwpro.onnx": (7001270, "8a6095f9ccd222fa391d4e98e2795f478d3d88daaa62d4844677fac18c7acb02"),
+    "char_index.json": (51317, "171cf2ac23731428ac9dd28f64be82dece5f66a0ca3d674ffb3b567b51532176"),
+}
 # Pinned to the upstream recommended v11b-67m-r7pro candidate package.
 MODELS = {
     "t9_ngram.lm": ("t9_ngram-v11b-67m-v3.c3.lm", 66694056, "aa5cad923d3486de6f4b630d70efe3037aac37a8eec5f6d15ed3677ab105fc71"),
@@ -54,6 +59,33 @@ def get_model(cache, asset, size, digest):
                 pending.unlink(missing_ok=True)
     raise RuntimeError(f"Unable to get verified {asset}: {errors}")
 
+def verify_bundled_models(archive):
+    root = "assets/bundled-models/"
+    manifest = json.loads(archive.read(root + "manifest.json"))
+    models = {model["id"]: model for model in manifest}
+    if len(manifest) != len(BUNDLED_IDS) or set(models) != set(BUNDLED_IDS):
+        raise ValueError("Unexpected bundled model list")
+    expected = [root + "manifest.json"]
+    for model_id, model in models.items():
+        files = model.get("files")
+        if not files or len({f["name"] for f in files}) != len(files):
+            raise ValueError(f"Missing or duplicate bundled files: {model_id}")
+        if model_id == "ochwpro":
+            listed = {f["name"]: (f["size"], f["sha256"]) for f in files}
+            if model.get("version") != "v1.2" or listed != HANDWRITING:
+                raise ValueError("Unexpected handwriting model manifest")
+        for file in files:
+            name = f"{root}{model_id}/{file['name']}"
+            expected.append(name)
+            if archive.getinfo(name).file_size != file["size"]:
+                raise ValueError(f"Wrong bundled asset size: {name}")
+            with archive.open(name) as stream:
+                if hashlib.file_digest(stream, "sha256").hexdigest() != file["sha256"]:
+                    raise ValueError(f"Wrong bundled asset digest: {name}")
+    actual = [p for p in archive.namelist() if p.startswith(root) and not p.endswith("/")]
+    if sorted(actual) != sorted(expected):
+        raise ValueError("Bundled directory does not match manifest")
+
 def verify_assets(apk):
     with ZipFile(apk) as archive:
         receipt = archive.read("assets/rime-bundled-manifest.tsv").decode("utf-8").splitlines()
@@ -67,19 +99,7 @@ def verify_assets(apk):
                     raise ValueError(f"Wrong model digest: {entry}")
             if f"{digest}\t{size}\t{entry}\t{dest}" not in receipt:
                 raise ValueError(f"Model not in runtime extraction manifest: {entry}")
-        manifest = json.loads(archive.read("assets/bundled-models/manifest.json"))
-        models = {m["id"]: m for m in manifest}
-        for model_id in ("sensevoice-multilingual-int8", "paraformer-zh-en-int8"):
-            files = models.get(model_id, {}).get("files")
-            if not files:
-                raise ValueError(f"Bundled ASR model missing: {model_id}")
-            for file in files:
-                name = f"assets/bundled-models/{model_id}/{file['name']}"
-                if archive.getinfo(name).file_size != file["size"]:
-                    raise ValueError(f"Wrong ASR asset size: {name}")
-                with archive.open(name) as model:
-                    if hashlib.file_digest(model, "sha256").hexdigest() != file["sha256"]:
-                        raise ValueError(f"Wrong ASR asset digest: {name}")
+        verify_bundled_models(archive)
         if not any(name.startswith("lib/arm64-v8a/") for name in index):
             raise ValueError("arm64-v8a native libraries missing")
 
@@ -122,7 +142,7 @@ def main():
                         with source.open("rb") as src:
                             shutil.copyfileobj(src, out)
             subprocess.run([args.gradle, ":app:assembleOffline", "-I", "scripts/phone-release-abi.gradle",
-                            "-PbundleModels=true", "-PbundledModelIds=sensevoice-multilingual-int8,paraformer-zh-en-int8",
+                            "-PbundleModels=true", "-PbundledModelIds=" + ",".join(BUNDLED_IDS),
                             *(["-PjkswordUnsigned=true"] if args.unsigned else []),
                             f"-PpythonExecutable={sys.executable}", "--no-daemon", "--max-workers=2"],
                            cwd=repo, check=True)
