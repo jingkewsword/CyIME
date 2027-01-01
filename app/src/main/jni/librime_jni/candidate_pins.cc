@@ -21,7 +21,9 @@
 #include <rime/gear/translator_commons.h>
 #include <rime/menu.h>
 #include <rime/registry.h>
+#include <rime/schema.h>
 #include <rime/segmentation.h>
+#include <string_view>
 #include <rime/translation.h>
 
 namespace cyime::pins {
@@ -437,6 +439,90 @@ class LeadingAuxTranslation : public Translation {
   const leading_aux::Rule rule_;
 };
 
+// Only look ahead on an exact short name. The table selects an existing OpenCC
+// candidate, never a word or a synthetic insertion. No scanning on unrelated keys.
+std::string_view ShortSymbol(const std::string& schema, const std::string& code) {
+  struct Entry { std::string_view pinyin, ziranma, migala, zero, symbol; };
+  static constexpr Entry entries[] = {
+    {"zuo", "zo", "96", "96", "←"},  // 左
+    {"you", "yb", "91", "91", "→"},  // 右
+    {"shang", "uh", "85", "85", "↑"},  // 上
+    {"xia", "xw", "94", "94", "↓"},  // 下
+    {"zuoyou", "zoyb", "9691", "9691", "↔"},  // 左右
+    {"shangxia", "uhxw", "8594", "8594", "↕"},  // 上下
+    {"dengyu", "dgyu", "3898", "3890", "="},  // 等于
+    {"budengyu", "budgyu", "283898", "203890", "≠"},  // 不等于
+    {"yuedengyu", "ytdgyu", "933898", "933890", "≈"},  // 约等于
+    {"dayu", "dayu", "3298", "3290", ">"},  // 大于
+    {"xiaoyu", "xcyu", "9998", "9990", "<"},  // 小于
+    {"dayudengyu", "dayudgyu", "32983898", "32903890", "≥"},  // 大于等于
+    {"xiaoyudengyu", "xcyudgyu", "99983898", "99903890", "≤"},  // 小于等于
+    {"liebiao", "lxbc", "5429", "5429", "•"},  // 列表
+    {"zuoshang", "zouh", "9685", "9685", "↖"},  // 左上
+    {"youshang", "ybuh", "9185", "9185", "↗"},  // 右上
+    {"zuoxia", "zoxw", "9694", "9694", "↙"},  // 左下
+    {"youxia", "ybxw", "9194", "9194", "↘"},  // 右下
+    {"shuangxiang", "udxd", "8492", "8492", "↔"},  // 双向
+    {"huitui", "hvtv", "4686", "4686", "↩"},  // 回退
+    {"xunhuan", "xphr", "9847", "9847", "↻"},  // 循环
+    {"daiban", "dlbj", "3225", "3225", "☐"},  // 待办
+    {"gouxuan", "gbxr", "4197", "4197", "☑"},  // 勾选
+    {"wancheng", "wjig", "9538", "9538", "✓"},  // 完成
+    {"weitongguo", "wztsgo", "988146", "908146", "✗"},  // 未通过
+    {"zhongdian", "vsdm", "8139", "8139", "★"},  // 重点
+    {"pingxing", "pyxy", "7191", "7191", "∥"},  // 平行
+    {"chuizhi", "ivvi", "3684", "3684", "⊥"},  // 垂直
+    {"zhengbi", "vgbi", "8824", "8824", "∝"},  // 正比
+    {"jifen", "jiff", "5433", "5433", "∫"},  // 积分
+    {"quyu", "quyu", "7898", "7090", "→"},  // 趋于
+    {"jinsi", "jnsi", "5674", "5674", "≈"},  // 近似
+  };
+  const auto column = schema == "rime_ice" ? &Entry::pinyin :
+      schema == "double_pinyin_ziranma" ? &Entry::ziranma :
+      schema == "cyime_migala3_t9" ? &Entry::migala :
+      schema == "cyime_migala3_t10" || schema == "cyime_migala3_space0" ? &Entry::zero : nullptr;
+  if (column) {
+    for (const auto& entry : entries) if (entry.*column == code) return entry.symbol;
+  }
+  return {};
+}
+
+// Preserve ordinary words (including traditional conversions) in source order.
+// Other text symbols and emoji variants of this name remain available after the first six.
+an<Translation> PlaceShortSymbol(an<Translation> source, std::string_view symbol, size_t end) {
+  CandidateList head;
+  an<Candidate> match;
+  // On a clean Migala dictionary 右 is 24th. Bound work even if the word was hidden.
+  for (size_t i = 0; i < 48 && !source->exhausted(); ++i) {
+    auto item = source->Peek();
+    source->Next();
+    if (!item) continue;
+    if (item->type() == "simplified" && item->end() == end && item->text() == symbol) {
+      if (!match) match = item;
+    } else {
+      head.push_back(item);
+    }
+    if (match && head.size() >= 8) break;
+  }
+  if (match) {
+    const auto original = Candidate::GetGenuineCandidate(match);
+    auto ordinary_end = std::stable_partition(head.begin(), head.end(), [&](const an<Candidate>& item) {
+      if (item->type() != "simplified") return true;
+      const auto& text = item->text();
+      // An unrelated emoji (e.g. 小雨 when typing 小于) retains its own policy.
+      if (emoji_limit::IsEmoji(text)) return Candidate::GetGenuineCandidate(item) != original;
+      return !emoji_limit::detail::ForEachCodePoint(text, [](uint32_t cp) {
+        return (cp >= 0x2000 && cp <= 0x2bff) || cp == '<' || cp == '=' || cp == '>';
+      });
+    });
+    head.insert(head.begin() + std::min<size_t>(3, ordinary_end - head.begin()), match);
+  }
+  auto first = New<FifoTranslation>();
+  for (const auto& item : head) first->Append(item);
+  if (source->exhausted()) return first;
+  return first + source;
+}
+
 // Appended by the engine after every schema's own filters (engine.cc): 辅助码「逐字筛选」 while it is typed, the emoji
 // limit for every menu, blocked sentences moved down, then the pins of the code when it has any (a pin still wins over a block).
 class PinFilter : public Filter {
@@ -450,6 +536,7 @@ class PinFilter : public Filter {
     input_.clear();
     code_.clear();
     leading_ = false;
+    symbol_ = {};
     if (!engine_ || !segment || !engine_->context()) return false;
     const auto& input = engine_->context()->composition().input();
     if (const auto& aux = engine_->context()->get_property("cyime_aux"); !aux.empty()) {
@@ -459,6 +546,11 @@ class PinFilter : public Filter {
     if (segment->end > segment->start && segment->end <= input.size()) {
       const auto code = NormalizeCode(input.substr(segment->start, segment->end - segment->start));
       pinned_ = PinsOf(code);
+      if (!leading_ && segment->start == 0 && segment->end == input.size() && engine_->schema() &&
+          engine_->context()->get_option("cyime_symbol_names")) {
+        symbol_ = ShortSymbol(engine_->schema()->schema_id(), code);
+        segment_end_ = segment->end;
+      }
       has_blocks_ = block_file.HasAny();
       if (has_blocks_) {
         blocked_ = block_file.For(code);
@@ -478,6 +570,7 @@ class PinFilter : public Filter {
       pinned_emoji = pinned_emoji || emoji_limit::IsEmoji(pin.text);
     }
     translation = New<ExtraLimitTranslation>(translation, std::move(texts), pinned_emoji);
+    if (!symbol_.empty()) translation = PlaceShortSymbol(translation, symbol_, segment_end_);
     if (has_blocks_) translation = New<SentenceBlockTranslation>(translation, input_, code_, blocked_);
     if (pinned_.empty()) return translation;
     return New<PinTranslation>(translation, pinned_);
@@ -491,6 +584,8 @@ class PinFilter : public Filter {
   std::string code_;
   leading_aux::Rule leading_rule_;
   bool leading_ = false;
+  std::string_view symbol_;
+  size_t segment_end_ = 0;
 };
 
 // Adds, moves (place changed) or removes the pin of `text` for `code` and saves. `place` -1 removes.
