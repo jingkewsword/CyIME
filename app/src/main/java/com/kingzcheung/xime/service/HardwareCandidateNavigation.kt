@@ -69,6 +69,7 @@ internal data class HardwareCandidateSnapshot(
             presentation.association == other.presentation.association &&
             if (presentation.association) {
                 words == other.words && comments == other.comments &&
+                    state.englishInputId == other.state.englishInputId &&
                     state.pendingEnglishText == other.state.pendingEnglishText &&
                     state.englishReplaceSupported == other.state.englishReplaceSupported &&
                     associationContext == other.associationContext

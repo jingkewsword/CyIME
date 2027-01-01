@@ -8,7 +8,8 @@ import android.view.inputmethod.InputConnection
 internal fun InputConnection.commitCalculatorCandidate(expression: String, replacement: String): Boolean =
     commitVerifiedCandidate(expression, replacement, keepPrefix = replacement.startsWith(expression + "="))
 
-internal fun InputConnection.commitVerifiedCandidate(expression: String, replacement: String, keepPrefix: Boolean = false): Boolean {
+internal fun InputConnection.commitVerifiedCandidate(expression: String, replacement: String,
+    keepPrefix: Boolean = false, expectedEnd: Int? = null): Boolean {
     if (expression.isEmpty() || replacement.isEmpty()) return false
     val host = (this as? TrackedInputConnection)?.base ?: this
     val flags = InputConnection.GET_TEXT_WITH_STYLES
@@ -21,6 +22,7 @@ internal fun InputConnection.commitVerifiedCandidate(expression: String, replace
                 ?: return false
             val text = window.text ?: return false
             val end = window.selectionEnd
+            if (expectedEnd != null && window.startOffset + end != expectedEnd) return false
             val start = end - expression.length
             if (window.startOffset < 0 || window.selectionStart != end || end !in expression.length..text.length ||
                 text.subSequence(start, end).toString() != expression) return false

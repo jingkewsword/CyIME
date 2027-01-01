@@ -2608,6 +2608,8 @@ fun KeyboardView(
                         } else {
                             val sourceIndex = if (strokeActive) associationIndices.getOrNull(index) ?: return@select else index
                             val current = candidateState.value
+                            if (cs.englishInputId != current.englishInputId ||
+                                cs.pendingEnglishText != current.pendingEnglishText) return@select
                             if ((cs.isDeletionRecovery || current.isDeletionRecovery) &&
                                 cs.associationCandidates !== current.associationCandidates) return@select
                             callbacks.onAssociationSelect?.let { clearCandidateStroke(); it(sourceIndex) }
@@ -2928,7 +2930,8 @@ fun KeyboardView(
                             }
                             val word = barAssociationWords.getOrNull(rawIndex) ?: return@select
                             val current = candidateState.value
-                            if (cs.pendingEnglishText != current.pendingEnglishText ||
+                            if (cs.englishInputId != current.englishInputId ||
+                                cs.pendingEnglishText != current.pendingEnglishText ||
                                 com.kingzcheung.xime.service.associationWordAt(current, sourceIndex) != word) return@select
                             callbacks.onAssociationSelect?.let { clearCandidateStroke(); it(sourceIndex) }
                             viewModel.setCandidatePageExpanded(false)

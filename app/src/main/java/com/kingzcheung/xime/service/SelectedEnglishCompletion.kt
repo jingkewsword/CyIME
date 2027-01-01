@@ -15,6 +15,7 @@ internal class SelectedEnglishCompletion {
     private var pending: Pick? = null
     private var delivering: Pick? = null
     private var spaceCommitted = false
+    val active: Boolean get() = pending != null || delivering != null
 
     fun accepts(prefix: String, word: String, spellingSuggestions: Boolean): Boolean {
         if (prefix.isEmpty() || word == prefix || EnglishNextWords.key(word) == null) return false

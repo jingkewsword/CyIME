@@ -148,6 +148,9 @@ internal class EditorTextMemory(private val capacity: Int = CAPACITY) {
         caret = if (selStart >= 0 && selStart == selEnd) selStart else UNKNOWN
     }
 
+    /** Absolute end expected after our own writes, including commits awaiting acknowledgement. */
+    @Synchronized fun expectedCaret(): Int? = currentCaret().takeIf { !disabled && !composing && it >= 0 }
+
     private fun currentCaret(): Int = if (text != null) carets.last() else caret
 
     companion object {
