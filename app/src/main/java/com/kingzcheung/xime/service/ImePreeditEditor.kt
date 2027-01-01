@@ -77,10 +77,12 @@ internal class ImePreeditEditor(private val service: XimeInputMethodService) {
     /** Reuse the real keyboard. All edits share its FIFO and update composition immediately. */
     fun edit(owner: PinyinEditSession, key: String?, selection: Int?, replacement: String?, reply: (PinyinEditSession?) -> Unit) {
         val eventTime = android.os.SystemClock.uptimeMillis()
-        enqueue(owner.schemaId) {
+        // Keep the tap in the same FIFO command as ordinary space selection. The previous
+        // edit or caret move may still be waiting for its UI reply when this tap arrives.
+        suspend fun editQueued(key: String?) {
             val session = liveSession
             if (liveOwner !== owner || !owner.isActive() || session == null || !isOwnerCurrent(session)) {
-                withContext(Dispatchers.Main) { reply(null) }; return@enqueue
+                withContext(Dispatchers.Main) { reply(null) }; return
             }
             val migalaEdit = session.isT9 && MigalaNineKey.isMigala(session.schemaId)
             val physicalText = if (migalaEdit && (replacement != null || key?.startsWith("preedit_cursor:") == false))
@@ -153,7 +155,7 @@ internal class ImePreeditEditor(private val service: XimeInputMethodService) {
                         if (owner.isActive() && isOwnerCurrent(session)) service.deleteBeforeComposition()
                         reply(session)
                     }
-                    return@enqueue
+                    return
                 }
             } else if (key != null) {
                 // 英文单词方案的编码分大小写：Shift 打的大写字母原样插进去。
@@ -221,7 +223,7 @@ internal class ImePreeditEditor(private val service: XimeInputMethodService) {
                         }) { owner.isActive() && isOwnerCurrent(session) }
                 }
             }
-            if (result == null) { withContext(Dispatchers.Main) { reply(null) }; return@enqueue }
+            if (result == null) { withContext(Dispatchers.Main) { reply(null) }; return }
             if (t9Key) {
                 // Show the engine's reading of the plain keys, caret right after the new key.
                 val display = PinyinEditDisplay(text, t9EditReading(session.schemaId, text,
@@ -286,6 +288,21 @@ internal class ImePreeditEditor(private val service: XimeInputMethodService) {
                 reply(next)
             }
         }
+        if (key == "migala_space" && owner.schemaId == MigalaNineKey.SPACE_ID) {
+            service.keyRouter.handleKeyPress("space", false, migalaSpace = {
+                val session = liveSession
+                when {
+                    liveOwner !== owner || !owner.isActive() || session == null || !isOwnerCurrent(session) ||
+                        service.rimeEngine.readQueuedInput() != session.expectedInput -> true
+                    PinyinEditBuffer.migalaSpaceIsFinalAtCaret(session) -> { editQueued("0"); true }
+                    else -> {
+                        liveSession = null
+                        withContext(Dispatchers.Main) { reply(null) }
+                        false // let this very command confirm the latest candidate
+                    }
+                }
+            })
+        } else enqueue(owner.schemaId) { editQueued(key) }
     }
 
     /**

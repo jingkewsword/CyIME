@@ -1264,13 +1264,7 @@ fun KeyboardView(
                 // 笔画键盘：分词键插分词号，通配键插 *，和笔画一样插在光标处（11-22）。
                 val strokeCode = !t9 && state.inputProfile.capabilities.editableStrokeCode
                 if (key == "migala_space") {
-                    val session = preeditFrame ?: preeditEditSession
-                    if (session != null && com.kingzcheung.xime.rime.PinyinEditBuffer.migalaSpaceIsFinalAtCaret(session)) {
-                        editPreedit(key = "0")
-                    } else {
-                        closePreeditEditor()
-                        callbacks.onKeyPress("space", false)
-                    }
+                    editPreedit(key = key)
                     true
                 } else if (key.startsWith("preedit_cursor:")) {
                     editPreedit(key = key); true
