@@ -52,7 +52,7 @@ object BackupManager {
     internal val SETTINGS_PREFS = listOf("caption_mode", "handwriting", "model_download_source")
 
     /**
-     * 只带其中几个键的设置文件：clipboard_board 里还存着固定条目（pins），备份只带卡片文字大小、平铺/列表和图片占用上限。
+     * 只带其中几个键的设置文件：clipboard_board 里还存着固定条目（pins），只迁移明确列出的显示、粘贴和建议条设置。
      * card_max_lines 只为旧备份里的「1 行」恢复成列表（12-07 起行数、图片高度、张数都不再是设置）。
      */
     internal const val ASR_MODEL_PREFS = "asr_model"
@@ -60,7 +60,15 @@ object BackupManager {
     private val asrDictationKeys = InputLanguage.speech.associateBy { "choice_dictation_${it.id}" }
     private val asrQwenKeys = setOf("choice_file", "choice_caption")
     internal val PARTIAL_PREFS = mapOf(
-        "clipboard_board" to setOf("card_max_lines", "card_text_percent", "list_layout", "image_cache_mb"),
+        "clipboard_board" to setOf(
+            "card_max_lines", "card_text_percent", "list_layout", "image_cache_mb",
+            com.kingzcheung.xime.clipboard.CLIPBOARD_LIST_PREVIEW_LINES_KEY,
+            com.kingzcheung.xime.clipboard.CLIPBOARD_BAR_KEEP_ON_DELETE_KEY,
+            com.kingzcheung.xime.clipboard.CLIPBOARD_SHOW_IN_BAR_KEY,
+            com.kingzcheung.xime.ui.menubar.CLIPBOARD_CLOSE_AFTER_PASTE_KEY,
+            com.kingzcheung.xime.ui.menubar.CLIPBOARD_PASTE_TO_TOP_KEY,
+            com.kingzcheung.xime.ui.menubar.CLIPBOARD_SNIPPETS_KEY,
+        ),
         ASR_MODEL_PREFS to (setOf("selected_model") + asrLanguageKeys.keys + asrDictationKeys.keys + asrQwenKeys),
     )
 
