@@ -4,7 +4,7 @@
 
 ## 本次源码更新
 
-- 离线版版本号为 `1.16.14-cyime-jk.7.1`（Android versionCode `20261670`）；采用独立包名 `com.jingkewsword.jkime.offline`。
+- 离线版版本号为 `1.16.14-cyime-jk.7.2`（Android versionCode `20261671`）；采用独立包名 `com.jingkewsword.jkime.offline`。
 - 离线版默认图标为 D1：黄、绿、蓝三片修长的悬浮切面叶，支持 Android 自适应图标；离线版图标及设置预览保持一致，普通版保留上游资源。
 - 本次提交仅含源码和矢量资源，不包含 APK、签名材料或模型文件。
 
