@@ -40,6 +40,7 @@ void GetLeftPanelState(const T9PanelStateContext& ctx, LeftPanelStateData& out) 
     // 当 unassigned 非空时，左侧面板显示当前输入段候选，不报告 selectedOption
     // （下沉 Kotlin 的 selectedOption=null 逻辑）
     std::string unassigned = ctx.input_buffer.unassigned();
+    out.pending_digits = ctx.state_machine.is_idle() ? "" : unassigned;
     if (unassigned.empty()) {
         out.selected_pinyin = opt ? opt->pinyin : "";
         out.selected_digit_length = opt ? opt->digit_length : 0;
@@ -105,11 +106,11 @@ std::string GetLeftPanelStateString(const T9PanelStateContext& ctx) {
         case LeftPanelStateData::State::kInput:     state_str = "INPUT"; break;
         case LeftPanelStateData::State::kSelection: state_str = "SELECTION"; break;
     }
-    // 返回格式：STATE;PINYIN;DIGIT_LEN;SEL_DIGITS;PANEL_DIGITS;LEFT_LOCKED
+    // 可选末段是尚未消耗的输入，不用左栏历史候选回退。
     return state_str + ";" + data.selected_pinyin + ";" +
            std::to_string(data.selected_digit_length) + ";" +
            data.selection_candidate_digits + ";" + data.panel_digits + ";" +
-           (data.left_locked ? "1" : "0");
+           (data.left_locked ? "1" : "0") + ";" + data.pending_digits;
 }
 
 std::string GetRemainingDigits(const T9Buffer& input_buffer) {

@@ -64,6 +64,12 @@ object InstallIntegrity {
         return Result.FOREIGN
     }
 
+    // 只允许本分支当前的单一签名记住提示选择；不把它列为 CyIME 官方证书。
+    internal const val JKSWORD_CERT = "576193eccd4a76d8d4e083c3e3fb9552f07f6384311276d4cb4c49dba7334588"
+
+    internal fun isJkswordSigner(context: Context): Boolean =
+        readSigners(context)?.first?.singleOrNull() == JKSWORD_CERT
+
     private fun readSigners(context: Context): Pair<List<String>, List<String>>? = runCatching {
         val info = context.packageManager.getPackageInfo(context.packageName, PackageManager.GET_SIGNING_CERTIFICATES)
         val signing = info.signingInfo ?: return null

@@ -234,10 +234,10 @@ private fun ChineseOutputSection() {
             lockMessage = if (input.candidateEmoji) null else "要先打开「候选里显示表情」")
         HorizontalDivider()
         SettingsToggleItem(Icons.TwoTone.Functions, "打符号名出符号",
-            "打符号名时给出符号，如 加号 +、平方 ²",
+            "打符号名时追加候选，如 左 ←、右 →、等于 =、平方 ²",
             checked = input.symbolNames, onCheckedChange = { input.copy(symbolNames = it).save(context) },
             costItem = com.kingzcheung.xime.settings.PerformanceCosts.Item.SYMBOL_NAMES)
-        CandidateExtraLegend("symbol-names-legend", "sheshidu", listOf("摄氏度"), "℃", input.symbolNames)
+        CandidateExtraLegend("symbol-names-legend", "dengyu", listOf("等于"), "=", input.symbolNames)
         HorizontalDivider()
         SettingsToggleItem(Icons.TwoTone.Science, "化学式",
             "打物质名时给出化学式，如 硫酸亚铁 FeSO₄",

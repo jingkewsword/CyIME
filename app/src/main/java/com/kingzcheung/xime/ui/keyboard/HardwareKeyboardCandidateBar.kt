@@ -192,6 +192,7 @@ internal fun HardwareKeyboardCandidateBar(
     val textSurface = remember(frostedGlass, cardBackgroundColor, themeKey, shadowRadius, candidateTextColor, selectedTextColor, activeColor) {
         if (frostedGlass.enabled) resolveFrostedTextSurface(cardBackgroundColor, candidateTextColor, selectedTextColor, activeColor, frostedGlass, themeKey, shadowRadius) else null
     }
+    val candidateSurface = textSurface?.forCandidates(rememberKeyboardInputPreferences())
     val visuals = CandidateBarVisuals(cardBackgroundColor, candidateTextColor, Color.Transparent,
         activeColor, selectedTextColor, preeditBackgroundColor = preeditBackgroundColor).withTextSurface(textSurface)
     val showCandidates = !bottomDocked && (candidates.isNotEmpty() || hasNotice)
@@ -476,11 +477,16 @@ internal fun HardwareKeyboardCandidateBar(
                     // 展开、收起和屏幕键盘的候选展开同一套动效：卡片高度按面板时长过渡，内容交叉淡入（用户 10-21）。
                     .animateContentSize(com.kingzcheung.xime.ui.theme.CyMotion.panel(expanded))
                     .padding(horizontal = 6.dp, vertical = 4.dp)
-                    .glassTextHalo(textSurface?.halo)) {
+                    .glassTextHalo(candidateSurface?.halo)) {
+                    val controlHalo = textSurface?.halo.takeIf { candidateSurface?.halo == null }
+                    androidx.compose.runtime.CompositionLocalProvider(
+                        LocalFrostedTextSurface provides candidateSurface,
+                        LocalCandidateControlHalo provides controlHalo,
+                    ) {
                     Column(Modifier.fillMaxWidth()) {
                         if (!currentNotice.isNullOrEmpty()) {
                             Row(
-                                Modifier.fillMaxWidth().padding(horizontal = 6.dp, vertical = 2.dp).testTag("hardware-forget-undo"),
+                                Modifier.fillMaxWidth().padding(horizontal = 6.dp, vertical = 2.dp).testTag("hardware-forget-undo").glassTextHalo(controlHalo),
                                 verticalAlignment = Alignment.CenterVertically,
                             ) {
                                 Text(
@@ -541,6 +547,7 @@ internal fun HardwareKeyboardCandidateBar(
                                 }
                             }
                         }
+                    }
                     }
                 }
             }
@@ -656,6 +663,7 @@ internal fun HardwareCandidateGrid(
                                 Text(
                                     styled,
                                     color = itemColor,
+                                    style = androidx.compose.material3.LocalTextStyle.current.copy(shadow = protectedVisuals.textShadow),
                                     fontSize = fontSize,
                                     maxLines = 1,
                                     softWrap = false,

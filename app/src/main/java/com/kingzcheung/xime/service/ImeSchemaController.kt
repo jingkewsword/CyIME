@@ -534,6 +534,7 @@ internal class ImeSchemaController(private val service: XimeInputMethodService) 
                     service.rimeEngine.endComposition(isT9Schema(service.uiState.value.currentSchemaId))
                 }
                 action(original)
+                service.keyRouter.afterEnglishCursorAction(original)
                 if (preserveComposition) service.updateUI()
             }
         }
@@ -590,6 +591,7 @@ internal class ImeSchemaController(private val service: XimeInputMethodService) 
             byWord = event.isCtrlPressed, toBoundary = event.isAltPressed || event.isMetaPressed,
             lines = internalEditor?.takeIf { target.isInternal }?.let(::InternalEditorLines),
             multiLine = !target.isInternal && editorIsMultiLine())
+        if (!target.isInternal) service.keyRouter.afterEnglishCursorAction(ic)
     }
 
     /**

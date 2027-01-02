@@ -6,6 +6,14 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.runtime.saveable.rememberSaveable
+import com.kingzcheung.xime.clipboard.ClipboardExportRange
+import java.time.LocalDateTime
+import java.time.LocalTime
+import java.time.ZoneId
+import java.time.format.DateTimeFormatter
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.platform.testTag
 import androidx.compose.foundation.layout.PaddingValues
@@ -261,18 +269,35 @@ internal fun ClipboardExportSetting() {
     val scope = rememberCoroutineScope()
     var format by remember { mutableStateOf(com.kingzcheung.xime.clipboard.ClipboardExportFormat.TXT) }
     var includePinned by remember { mutableStateOf(true) }
+    var customRange by remember { mutableStateOf(false) }
+    val today = remember { java.time.LocalDate.now() }
+    var start by remember { mutableStateOf(today.atStartOfDay()) }
+    var end by remember { mutableStateOf(today.atTime(23, 59)) }
     var busy by remember { mutableStateOf(false) }
     var message by remember { mutableStateOf<String?>(null) }
+    // Keep the confirmed options while the system document picker is open, including activity recreation.
+    var pendingFormat by rememberSaveable { mutableStateOf<String?>(null) }
+    var pendingPinned by rememberSaveable { mutableStateOf(true) }
+    var pendingStart by rememberSaveable { mutableStateOf<Long?>(null) }
+    var pendingEnd by rememberSaveable { mutableStateOf<Long?>(null) }
+    val rangeResult = if (customRange) runCatching {
+        ClipboardExportRange.fromLocalMinutes(start, end, ZoneId.systemDefault())
+    } else null
+    val rangeError = rangeResult?.exceptionOrNull()?.message
     fun export(uri: android.net.Uri?) {
-        if (uri == null) return
-        busy = true; message = null
+        val chosen = pendingFormat?.let { com.kingzcheung.xime.clipboard.ClipboardExportFormat.valueOf(it) }
+        val pinned = pendingPinned
+        val range = pendingStart?.let { ClipboardExportRange(it, requireNotNull(pendingEnd)) }
+        pendingFormat = null; pendingStart = null; pendingEnd = null
+        if (uri == null || chosen == null) { busy = false; return }
+        busy = true
+        message = null
         scope.launch {
-            val chosen = format
             val result = withContext(Dispatchers.IO) {
                 runCatching {
                     val now = System.currentTimeMillis()
                     val items = com.kingzcheung.xime.clipboard.ClipboardExport.order(
-                        com.kingzcheung.xime.clipboard.ClipboardManager.getInstance(context).exportItems(), includePinned)
+                        com.kingzcheung.xime.clipboard.ClipboardManager.getInstance(context).exportItems(), pinned, range)
                     val groups = com.kingzcheung.xime.clipboard.ClipboardGroupStore.getInstance(context).state.value
                     context.contentResolver.openOutputStream(uri, "wt")!!.bufferedWriter().use {
                         com.kingzcheung.xime.clipboard.ClipboardExport.write(items, chosen, it, now) { item ->
@@ -283,30 +308,43 @@ internal fun ClipboardExportSetting() {
                 }
             }
             busy = false
-            message = result.fold({ "已导出 $it 条" }, { "导出失败：${it.message ?: "未知错误"}" })
+            message = result.fold(
+                { if (it == 0) "所选范围没有可导出的记录（已保存 0 条）" else "已导出 $it 条" },
+                { "导出失败：${it.message ?: "未知错误"}" },
+            )
         }
     }
     val launchers = com.kingzcheung.xime.clipboard.ClipboardExportFormat.entries.associateWith { f ->
         androidx.activity.compose.rememberLauncherForActivityResult(
             androidx.activity.result.contract.ActivityResultContracts.CreateDocument(f.mimeType)) { uri -> export(uri) }
     }
-    // 12-07：原来是一整组（三个格式单选 + 一个开关 + 一个按钮）。改成一行，点了再在对话框里选格式。
     var choosing by remember { mutableStateOf(false) }
     SettingsItem(
         icon = Icons.TwoTone.Upload,
         title = "导出剪贴板",
-        subtitle = message ?: if (busy) "正在导出…" else "存成 TXT、Markdown 或 JSON 文件，不含图片",
-        onClick = { if (!busy) choosing = true },
+        subtitle = message ?: if (busy || pendingFormat != null) "正在导出…" else "存成 TXT、Markdown 或 JSON 文件，不含图片",
+        onClick = { if (!busy && pendingFormat == null) choosing = true },
     )
     if (choosing) androidx.compose.material3.AlertDialog(
         onDismissRequest = { choosing = false },
         title = { Text("导出剪贴板") },
         text = {
-            Column {
+            Column(Modifier.verticalScroll(rememberScrollState())) {
                 Text("格式", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.padding(bottom = 8.dp))
                 SettingsSegmented(com.kingzcheung.xime.clipboard.ClipboardExportFormat.entries, format,
                     { it.label }, "clipboard-export-format", key = { it.extension }) { format = it }
+                Text("时间范围", style = MaterialTheme.typography.labelLarge,
+                    modifier = Modifier.padding(top = 12.dp, bottom = 8.dp))
+                SettingsSegmented(listOf(false, true), customRange,
+                    { if (it) "自定义" else "全部" }, "clipboard-export-range", key = { it.toString() }) { customRange = it }
+                if (customRange) {
+                    ClipboardExportDateTime("开始", start) { start = it }
+                    ClipboardExportDateTime("结束", end) { end = it }
+                    Text("按手机本地时间，包含结束分钟。按记录当前时间筛选；粘贴后移到最前会更新历史记录时间。",
+                        style = MaterialTheme.typography.bodySmall)
+                    if (rangeError != null) Text(rangeError, color = MaterialTheme.colorScheme.error)
+                }
                 Row(Modifier.fillMaxWidth().padding(top = 12.dp)
                     .selectable(includePinned, role = androidx.compose.ui.semantics.Role.Checkbox) { includePinned = !includePinned }
                     .padding(vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -318,14 +356,43 @@ internal fun ClipboardExportSetting() {
         },
         confirmButton = {
             Button(onClick = {
+                val range = rangeResult?.getOrThrow()
+                pendingFormat = format.name
+                pendingPinned = includePinned
+                pendingStart = range?.startInclusive
+                pendingEnd = range?.endExclusive
+                busy = true
                 choosing = false
                 launchers.getValue(format).launch(com.kingzcheung.xime.clipboard.ClipboardExport.fileName(format, System.currentTimeMillis()))
-            }, modifier = Modifier.testTag("clipboard-export")) { Text("导出") }
+            }, enabled = rangeError == null, modifier = Modifier.testTag("clipboard-export")) { Text("导出") }
         },
         dismissButton = {
             androidx.compose.material3.TextButton(onClick = { choosing = false }) { Text("取消") }
         },
     )
+}
+
+/** Native pickers return local calendar fields; the end minute is included by the export range. */
+@Composable
+private fun ClipboardExportDateTime(label: String, value: LocalDateTime, onChange: (LocalDateTime) -> Unit) {
+    val context = LocalContext.current
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        Text(label)
+        androidx.compose.material3.TextButton(onClick = {
+            android.app.DatePickerDialog(context, { _, year, month, day ->
+                onChange(java.time.LocalDate.of(year, month + 1, day).atTime(value.toLocalTime()))
+            }, value.year, value.monthValue - 1, value.dayOfMonth).show()
+        }, modifier = Modifier.testTag("clipboard-export-$label-date")) {
+            Text(value.toLocalDate().toString())
+        }
+        androidx.compose.material3.TextButton(onClick = {
+            android.app.TimePickerDialog(context, { _, hour, minute ->
+                onChange(value.toLocalDate().atTime(LocalTime.of(hour, minute)))
+            }, value.hour, value.minute, true).show()
+        }, modifier = Modifier.testTag("clipboard-export-$label-time")) {
+            Text(value.format(DateTimeFormatter.ofPattern("HH:mm")))
+        }
+    }
 }
 
 /**

@@ -82,6 +82,10 @@ import kotlinx.coroutines.withContext
 fun SetupGuideScreen(firstRun: Boolean, onDone: () -> Unit, onOpenPerformance: (() -> Unit)? = null,
     /** 「更多配置」里的几行跳转（剪贴板同步、键盘尺寸、性能与省电）；不给就不列。 */
     onOpenRoute: ((String) -> Unit)? = null) {
+    if (com.kingzcheung.xime.model.OfflineSetup.enabled) {
+        OfflineSetupGuideScreen(onDone, onOpenRoute)
+        return
+    }
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     // 从这页点进「性能与省电」等页面再返回时，这个界面会重新组合，remember 的回答全没了（用户 11-12）。

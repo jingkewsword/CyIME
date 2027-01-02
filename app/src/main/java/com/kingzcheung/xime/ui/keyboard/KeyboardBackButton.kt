@@ -44,6 +44,7 @@ internal fun KeyboardToolbarButton(
     content: @Composable () -> Unit,
 ) {
     // 底板只在按下时出现，松手淡出；平时只有图标，与工具栏其他图标一致。
+    val controlHalo = LocalCandidateControlHalo.current
     val source = remember { MutableInteractionSource() }
     val pressed by source.collectIsPressedAsState()
     val pressAlpha by animateFloatAsState(if (pressed) 1f else 0f,
@@ -54,7 +55,7 @@ internal fun KeyboardToolbarButton(
     if (slotWidth != null) {
         val pill = if (continuousPill) edgePillSize(slotWidth) else toolbarPillSize(slotWidth)
         val shape = cornerRadius?.let { androidx.compose.foundation.shape.RoundedCornerShape(it) } ?: CircleShape
-        Box(modifier.width(slotWidth).height(40.dp).clickable(source, indication = null, onClick = onClick),
+        Box(modifier.width(slotWidth).height(40.dp).glassTextHalo(controlHalo).clickable(source, indication = null, onClick = onClick),
             contentAlignment = Alignment.Center) {
             Box(Modifier.size(pill).clip(shape).then(disc)
                 .then(if (pressed) Modifier.visualMaterial(VisualStyles.current, cornerRadius ?: (pill.height / 2),
@@ -63,7 +64,7 @@ internal fun KeyboardToolbarButton(
         }
         return
     }
-    Box(modifier.size(40.dp).clip(CircleShape).clickable(source, indication = null, onClick = onClick),
+    Box(modifier.size(40.dp).glassTextHalo(controlHalo).clip(CircleShape).clickable(source, indication = null, onClick = onClick),
         contentAlignment = Alignment.Center) {
         Box(Modifier.size(32.dp).clip(CircleShape).then(disc)
             .then(if (pressed) Modifier.visualMaterial(VisualStyles.current, 16.dp,

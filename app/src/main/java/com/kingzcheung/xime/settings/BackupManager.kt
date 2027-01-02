@@ -52,10 +52,54 @@ object BackupManager {
     internal val SETTINGS_PREFS = listOf("caption_mode", "handwriting", "model_download_source")
 
     /**
-     * 只带其中几个键的设置文件：clipboard_board 里还存着固定条目（pins），备份只带卡片文字大小、平铺/列表和图片占用上限。
+     * 只带其中几个键的设置文件：clipboard_board 里还存着固定条目（pins），只迁移明确列出的显示、粘贴和建议条设置。
      * card_max_lines 只为旧备份里的「1 行」恢复成列表（12-07 起行数、图片高度、张数都不再是设置）。
      */
-    internal val PARTIAL_PREFS = mapOf("clipboard_board" to setOf("card_max_lines", "card_text_percent", "list_layout", "image_cache_mb"))
+    internal const val ASR_MODEL_PREFS = "asr_model"
+    private val asrLanguageKeys = InputLanguage.speech.associateBy { "selected_model_${it.id}" }
+    private val asrDictationKeys = InputLanguage.speech.associateBy { "choice_dictation_${it.id}" }
+    private val asrQwenKeys = setOf("choice_file", "choice_caption")
+    internal val PARTIAL_PREFS = mapOf(
+        "clipboard_board" to setOf(
+            "card_max_lines", "card_text_percent", "list_layout", "image_cache_mb",
+            com.kingzcheung.xime.clipboard.CLIPBOARD_LIST_PREVIEW_LINES_KEY,
+            com.kingzcheung.xime.clipboard.CLIPBOARD_BAR_KEEP_ON_DELETE_KEY,
+            com.kingzcheung.xime.clipboard.CLIPBOARD_SHOW_IN_BAR_KEY,
+            com.kingzcheung.xime.ui.menubar.CLIPBOARD_CLOSE_AFTER_PASTE_KEY,
+            com.kingzcheung.xime.ui.menubar.CLIPBOARD_PASTE_TO_TOP_KEY,
+            com.kingzcheung.xime.ui.menubar.CLIPBOARD_SNIPPETS_KEY,
+        ),
+        ASR_MODEL_PREFS to (setOf("selected_model") + asrLanguageKeys.keys + asrDictationKeys.keys + asrQwenKeys),
+    )
+
+    /** 只迁移语音模型选择。文件是否齐全仍由语音模型管理器在使用时检查。 */
+    internal fun asrModelBackupJson(json: String, manager: com.kingzcheung.xime.speech.AsrModelManager): String {
+        val root = org.json.JSONObject(keepKeys(json, PARTIAL_PREFS.getValue(ASR_MODEL_PREFS)))
+        for (key in root.keys().asSequence().toList()) {
+            val entry = root.optJSONObject(key)
+            val value = entry?.opt("v") as? String
+            val model = if (value != null && entry?.optString("t") == "s") value else null
+            val accepted = if (model == null) false else when {
+                key == "selected_model" || key in asrLanguageKeys -> {
+                    val mode = runCatching { com.kingzcheung.xime.speech.SpeechModelSelection.withoutRetiredCorrector(model) }.getOrNull()
+                    val language = asrLanguageKeys[key]
+                    if (mode != null && (if (language == null) InputLanguage.speech.any {
+                            com.kingzcheung.xime.speech.SpeechLanguages.supports(mode, it)
+                        } else com.kingzcheung.xime.speech.SpeechLanguages.supports(mode, language))) {
+                        entry?.put("v", mode)
+                        true
+                    } else false
+                }
+                key in asrDictationKeys -> model in manager.dictationChoices(asrDictationKeys.getValue(key))
+                key in asrQwenKeys -> model in setOf(com.kingzcheung.xime.speech.AsrModelManager.QWEN_ON,
+                    com.kingzcheung.xime.speech.AsrModelManager.QWEN_OFF)
+                else -> false
+            }
+            if (!accepted) root.remove(key)
+        }
+        return root.toString()
+    }
+
 
     /** 只留 [keys] 里的键（[prefsToJson] 格式）。 */
     internal fun keepKeys(json: String, keys: Set<String>): String {
@@ -364,8 +408,12 @@ object BackupManager {
             }
             PARTIAL_PREFS.forEach { (name, keys) ->
                 val prefs = context.getSharedPreferences(name, Context.MODE_PRIVATE)
-                if (prefs.all.keys.any { it in keys })
-                    put(META_PREFIX + "prefs/$name.json", keepKeys(prefsToJson(prefs), keys).toByteArray(Charsets.UTF_8))
+                if (prefs.all.keys.any { it in keys }) {
+                    val json = prefsToJson(prefs)
+                    val filtered = if (name == ASR_MODEL_PREFS)
+                        asrModelBackupJson(json, com.kingzcheung.xime.speech.AsrModelManager(context)) else keepKeys(json, keys)
+                    put(META_PREFIX + "prefs/$name.json", filtered.toByteArray(Charsets.UTF_8))
+                }
             }
             clipboard?.let { put(CLIPBOARD_ENTRY, it.toByteArray(Charsets.UTF_8)) }
             runCatching {
@@ -573,6 +621,8 @@ object BackupManager {
                 replace -> json
                 name == PREFS_NAME_SETTINGS -> stripDeviceState(json.toString(Charsets.UTF_8)).toByteArray(Charsets.UTF_8)
                 // 只认允许的键，备份包写不进固定条目
+                name == ASR_MODEL_PREFS -> asrModelBackupJson(json.toString(Charsets.UTF_8),
+                    com.kingzcheung.xime.speech.AsrModelManager(context)).toByteArray(Charsets.UTF_8)
                 name in PARTIAL_PREFS -> keepKeys(json.toString(Charsets.UTF_8), PARTIAL_PREFS.getValue(name)).toByteArray(Charsets.UTF_8)
                 else -> json
             }

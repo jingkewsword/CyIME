@@ -93,7 +93,8 @@ class T9SpaceUpZeroTest {
     }
 
     @Test fun onSwipeUpTypesZeroAndTapIsStillSpace() {
-        show(KeyboardInputPreferences(t9SpaceSwipeUpZero = true))
+        show(KeyboardInputPreferences(t9SpaceSwipeUpZero = true, voiceSwipeCancel = true)
+            .withSpaceHold(SpaceHoldAction.VOICE_TOGGLE))
         swipeSpaceUp()
         assertEquals(listOf("0"), keys.filter { it == "0" || it == "space" })
         keys.clear()

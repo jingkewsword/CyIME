@@ -75,8 +75,14 @@ internal fun Modifier.keyGlow(
     val liquidCap = applyMaterial && liquid && preferences.frostedGlass.enabled && !LocalHoneycombKeys.current &&
         com.kingzcheung.xime.ui.theme.LiquidGlass.enabled(androidx.compose.ui.platform.LocalContext.current)
     val cornerRadius = if (capsule) 999.dp else LocalKeyCornerRadius.current
+    val clearCap = applyMaterial && liquid && preferences.clearGlassEnabled && !LocalHoneycombKeys.current
     val paintedCap = when {
         liquidCap -> Modifier.liquidGlassCap(cap, cornerRadius, preferences.keyHighlightEnabled)
+        clearCap -> {
+            val dark = com.kingzcheung.xime.ui.theme.LocalMaterialPalette.current?.surface?.luminance()?.let { it < .5f }
+                ?: (androidx.compose.material3.MaterialTheme.colorScheme.surface.luminance() < .5f)
+            cap.clearGlassRim(cornerRadius, dark)
+        }
         applyMaterial -> cap.visualMaterial(VisualStyles.current, cornerRadius, materialLevel)
         else -> cap
     }

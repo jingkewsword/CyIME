@@ -103,7 +103,8 @@ fun SymbolKeyboardLayout(
     // 锁定键（他 12-04）：锁上 = 点完符号留在符号页（默认，和以前一样）；打开 = 点一个符号就回打字键盘。
     // 就是设置里「选完符号自动返回」那一个开关，这里只是把它放到面板上，不另存一份。
     var returnAfterPick by remember { mutableStateOf(SettingsPreferences.isSymbolReturnAfterPickEnabled(context)) }
-    // 常用在首屏；最近使用（LRU）作为紧邻分类，点击符号时置顶记录
+    val recentFirst = remember { SettingsPreferences.isSymbolRecentFirstEnabled(context) }
+    // 最近使用沿用 LRU 记录，常用页保留自定义符号及原有顺序。
     var recentSymbols by remember {
         mutableStateOf(RecentUsageStore.get(context, RecentUsageStore.KEY_RECENT_SYMBOLS))
     }
@@ -114,10 +115,11 @@ fun SymbolKeyboardLayout(
     val literalPage = LocalKeyboardPunctuation.current.let { it != null && !it.japanese && !it.chinese && !it.numberPanel }
     // 「按键符号 › 常用符号栏」里自己填的符号、短语排在「常用」页最前面，按原样上屏（默认的「符号」键进的就是这个面板）。
     val ownCommon = LocalKeyboardInputPreferences.current.symbolsFor(SideSymbolTarget.COMMON).orEmpty()
-    val displayCategories = remember(recentSymbols, textLabel, japanese, ownCommon) {
-        listOf(SymbolCategory(name = "常用", id = "common",
-                symbols = ownCommon + commonSymbolsFor(textLabel).filterNot { it in ownCommon }),
-            SymbolCategory(name = "最近", id = "recentSymbols", symbols = recentSymbols)) +
+    val displayCategories = remember(recentFirst, recentSymbols, textLabel, japanese, ownCommon) {
+        val common = SymbolCategory(name = "常用", id = "common",
+            symbols = ownCommon + commonSymbolsFor(textLabel).filterNot { it in ownCommon })
+        val recent = SymbolCategory(name = "最近", id = "recentSymbols", symbols = recentSymbols)
+        (if (recentFirst) listOf(recent, common) else listOf(common, recent)) +
             SymbolData.categories.map { category ->
                 if (japanese && category.id == "punctuationSymbols") category.copy(name = "全")
                 else category
@@ -126,7 +128,7 @@ fun SymbolKeyboardLayout(
     val scope = rememberCoroutineScope()
 
     val pagerState = rememberPagerState(
-        initialPage = 0, // Common symbols are always the first page, including on a fresh install.
+        initialPage = if (recentFirst && recentSymbols.isEmpty()) 1 else 0,
         pageCount = { displayCategories.size }
     )
 

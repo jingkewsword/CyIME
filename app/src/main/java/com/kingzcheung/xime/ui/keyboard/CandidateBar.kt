@@ -288,6 +288,7 @@ fun CandidateBar(
     /** 统一辅助码入口（12-08）：各布局打拼音时在候选栏右侧显示「辅」，不再占 26/14 键 Shift 或九键「符」。 */
     auxCodeShown: Boolean = false,
     auxCodeOpen: Boolean = false,
+    hideCandidateWords: Boolean = false,
     onAuxCode: (() -> Unit)? = null,
     /**
      * 被隐藏在工具栏之外（放在菜单或不使用）且当前开启的独立面板工具，按触发顺序从底到顶排列；
@@ -300,7 +301,8 @@ fun CandidateBar(
     val autofillChips = if (state is CandidateBarState.Idle ||
         (state is CandidateBarState.ClipboardDisplay && !CandidateBarState.verificationCodeFirst(state))) inlineSuggestions
         else emptyList<Any>()
-    val glass = LocalKeyboardInputPreferences.current.frostedGlass
+    val inputPreferences = LocalKeyboardInputPreferences.current
+    val glass = inputPreferences.frostedGlass
     val glassEnabled = glass.enabled
     val themeSurface = com.kingzcheung.xime.ui.theme.LocalMaterialPalette.current?.surface
         ?: visuals.preeditBackgroundColor.takeUnless { it == Color.Unspecified || it.alpha == 0f }
@@ -314,14 +316,19 @@ fun CandidateBar(
     val panelOpacity = com.kingzcheung.xime.ui.theme.LocalSharedKeyboardBackdrop.current?.opacity
         ?: glassNormalized.backgroundOpacity
     // 浅色页亲手调过背景不透明度时，工具栏跟着键盘底色走，不再单独补厚（用户反馈 11-03）。
-    val stripBoost = if (glassEnabled && !glass.lightPanelCustom) glassStripBoostAlpha(panelOpacity, glassNormalized.keyOpacity) else 0f
-    val stripOpacity = frostedCandidateStripOpacity(glass, panelOpacity)
+    val stripOpacity = frostedCandidateStripOpacity(glass, panelOpacity, inputPreferences.clearGlassEnabled)
+    val stripBoost = glassStripBoostAlpha(panelOpacity, stripOpacity)
     val stripGlass = if (stripBoost > 0f) glass.copy(backgroundOpacity = stripOpacity) else glass
     val textSurface = remember(stripGlass, themeSurface, themeKey, shadowRadius, visuals.textColor, visuals.selectedTextColor, visuals.accentColor) {
         if (glassEnabled) resolveFrostedTextSurface(themeSurface, visuals.textColor,
             visuals.selectedTextColor, visuals.accentColor, stripGlass, themeKey, shadowRadius) else null
     }
-    val protectedVisuals = visuals.withTextSurface(textSurface)
+    val candidateTextHalo = inputPreferences.candidateTextHaloEnabled
+    val suppressCandidateHalo = !candidateTextHalo && (state is CandidateBarState.ChineseCandidates ||
+        state is CandidateBarState.EnglishCandidates || state is CandidateBarState.AssociationOnly)
+    val protectedVisuals = visuals.withTextSurface(textSurface).let {
+        if (suppressCandidateHalo) it.copy(textShadow = null) else it
+    }
     val configuration = LocalConfiguration.current
     val isLandscape = !isFloatingMode && configuration.orientation == android.content.res.Configuration.ORIENTATION_LANDSCAPE
     val horizontalPadding = 8.dp
@@ -459,8 +466,8 @@ fun CandidateBar(
         }
         is CandidateBarState.ChineseCandidates -> {
             // 候选栏只排放得下的几个，其余可左右滑动查看；展开列表接到候选栏时也全部可滑到（只排可见的几个）。
-            displayCandidates = s.candidates
-            displayComments = s.comments
+            displayCandidates = if (hideCandidateWords) emptyList() else s.candidates
+            displayComments = if (hideCandidateWords) emptyList() else s.comments
 
             hasAnyMore = CandidateBarState.showsExpand(s)
             showLeftIcon = false
@@ -468,11 +475,11 @@ fun CandidateBar(
         }
         is CandidateBarState.AssociationOnly -> {
             displayCandidates = emptyList()
-            // 展开时和打字候选一样：栏里能放几个放几个，展开页从放不下的那个接着排（用户 11-03：只显示一个「除」）。
-            displayAssociation = s.candidates.take(maxOf(PredictionManager.MAX_ASSOCIATION_COUNT, s.highlightIndex + 1))
+            displayAssociation = if (hideCandidateWords) emptyList()
+                else s.candidates.take(maxOf(PredictionManager.MAX_ASSOCIATION_COUNT, s.highlightIndex + 1))
             hasAnyMore = CandidateBarState.showsExpand(s)
             showLeftIcon = false
-            displayComments = s.comments
+            displayComments = if (hideCandidateWords) emptyList() else s.comments
         }
         is CandidateBarState.EnglishCandidates -> {
             displayCandidates = s.candidates.take(20)
@@ -656,7 +663,7 @@ fun CandidateBar(
                 else Modifier.height(44.dp))
             .padding(horizontal = horizontalPadding)
             // 玻璃太薄时字和图标垫反色光晕，宿主是黑是白都看得清（用户 10-31 黑色背景截图）。
-            .glassTextHalo(textSurface?.halo),
+            .glassTextHalo(textSurface?.halo.takeUnless { suppressCandidateHalo }),
         verticalArrangement = Arrangement.Center,
     ) {
         androidx.compose.runtime.CompositionLocalProvider(LocalPreeditToneText provides toneText) {
@@ -742,6 +749,7 @@ fun CandidateBar(
         val outerInsets = if (splitOuterX == null) 0f to 0f
             else splitBarOuterInsets(splitOuterX, barView.liveWindowPosition(barRootOrigin, barWindowLoc).x, barWidthPx.toFloat())
         androidx.compose.runtime.CompositionLocalProvider(
+            LocalCandidateControlHalo provides textSurface?.halo.takeIf { suppressCandidateHalo },
             LocalCandidateRowHeight provides candidateRowHeight,
             LocalArrangingToolbar provides ((page as? KeyboardPage.Overlay)?.route == OverlayRoute.ToolbarCustomize),
         ) {
@@ -916,7 +924,7 @@ fun CandidateBar(
                     // 也不因为滑了一下收起展开页：展开、收回只靠拉。
                     firstScreenOnly = swipeExpand,
                     onUserScroll = callbacks.onCandidateStripScrolled.takeUnless { swipeExpand },
-                    onNearEnd = callbacks.onCandidateStripNearEnd,
+                    onNearEnd = callbacks.onCandidateStripNearEnd.takeUnless { hideCandidateWords },
                     scrollKey = (state as? CandidateBarState.ChineseCandidates)?.let { it.inputText to it.candidates.firstOrNull() },
                     itemPadding = candidateItemPadding,
                 )
@@ -1099,6 +1107,7 @@ fun CandidateBar(
                         modifier = Modifier
                             .width(30.dp)
                             .height(24.dp)
+                            .glassTextHalo(LocalCandidateControlHalo.current)
                             .clip(RoundedCornerShape(6.dp))
                             .background(
                                 if (isClearPressed) (if (protectedVisuals.isDarkTheme) Color.White.copy(alpha = 0.15f) else Color.Black.copy(
@@ -2341,11 +2350,17 @@ internal fun glassStripBoostAlpha(panelOpacity: Float, keyOpacity: Float): Float
 internal fun frostedCandidateStripOpacity(
     glass: com.kingzcheung.xime.settings.FrostedGlassConfig,
     sharedBackdropOpacity: Float? = null,
+    clearGlass: Boolean = false,
 ): Float {
     val normalized = glass.normalized()
     val rawPanel = sharedBackdropOpacity?.takeIf { it.isFinite() } ?: normalized.backgroundOpacity
     val panel = rawPanel.coerceIn(0f, 1f)
-    return if (glass.enabled && !glass.lightPanelCustom) maxOf(panel, normalized.keyOpacity) else panel
+    if (!glass.enabled || glass.lightPanelCustom) return panel
+    val base = maxOf(panel, normalized.keyOpacity)
+    // A slightly thicker uniform rail suits the clear material. Keep manually
+    // adjusted opacity and automatic readability corrections unchanged.
+    return if (clearGlass && normalized.backgroundOpacity == com.kingzcheung.xime.settings.FrostedGlassConfig.DEFAULT_BACKGROUND_OPACITY &&
+        panel == normalized.backgroundOpacity) maxOf(base, 0.76f) else base
 }
 
 /**
@@ -2733,8 +2748,9 @@ internal fun preeditTabColor(fallbackSurface: Color): Color {
     val shared = com.kingzcheung.xime.ui.theme.LocalSharedKeyboardBackdrop.current?.takeIf { it.windowRoot === root }
     val surface = (shared?.fallback ?: com.kingzcheung.xime.ui.theme.LocalMaterialPalette.current?.surface ?: fallbackSurface)
         .copy(alpha = 1f)
-    val glass = LocalKeyboardInputPreferences.current.frostedGlass
-    return if (glass.enabled) surface.copy(alpha = frostedCandidateStripOpacity(glass, shared?.opacity))
+    val inputPreferences = LocalKeyboardInputPreferences.current
+    val glass = inputPreferences.frostedGlass
+    return if (glass.enabled) surface.copy(alpha = frostedCandidateStripOpacity(glass, shared?.opacity, inputPreferences.clearGlassEnabled))
         else preeditBubbleColor(surface, Color.Unspecified, blurBehind = false)
 }
 

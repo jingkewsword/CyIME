@@ -7,7 +7,7 @@ import com.kingzcheung.xime.settings.DoublePinyinScheme
  * 按方案键位把显示的每个音节对回它的键，得到两边对应的位置：音节前、声母后、音节后。
  * 光标后 Rime 原样回显的键一字对一键，只打了声母的 sh/ch/zh 对一个键。对不上时 [build] 为 null。
  */
-internal class DoublePinyinCaretMap private constructor(
+internal class DoublePinyinCaretMap internal constructor(
     /** (显示位置, 键位置)，两列都不减。 */
     private val points: List<Pair<Int, Int>>,
 ) {
@@ -149,13 +149,26 @@ internal fun t9DoublePinyinKeys(keys: String, reading: String, scheme: DoublePin
  * 九键双拼的编辑栏一个字两个键：点在一个字的两个键中间时落到字的分界（同 [snapDoublePinyinCaret]）。
  * 编辑栏里有分隔符（含编辑条上画的自动分割）就按分隔符算分界，没有（只显示数字）就两个键一组。[direction] 0 取最近（一样近取后面），1 往后，-1 往前。
  */
-internal fun snapT9DoublePinyinCaret(text: String, caret: Int, direction: Int = 0, automaticBreaks: List<Int> = emptyList()): Int {
+internal fun snapT9DoublePinyinCaret(text: String, caret: Int, direction: Int = 0,
+    automaticBreaks: List<Int> = emptyList(), pairWithinSeparators: Boolean = false): Int {
     val position = caret.coerceIn(0, text.length)
     val boundaries = sortedSetOf(0, text.length)
-    // 编辑条上画成空格的自动分割（不在缓冲里）也是字的分界。
-    automaticBreaks.forEach { boundaries += offsetAfterCodeKeys(text, it) }
-    if ('\'' in text || automaticBreaks.isNotEmpty()) text.forEachIndexed { i, c -> if (c == '\'') { boundaries += i; boundaries += i + 1 } }
-    else for (k in 2 until codeKeysBefore(text, text.length) step 2) boundaries += offsetAfterCodeKeys(text, k)
+    // Migala uses two physical keys per syllable, independently within each manually separated segment.
+    if (pairWithinSeparators) {
+        var keys = 0
+        text.forEachIndexed { i, c ->
+            if (c == '\'') {
+                boundaries += i
+                boundaries += i + 1
+                keys = 0
+            } else if (++keys % 2 == 0) boundaries += i + 1
+        }
+    } else {
+        // 编辑条上画成空格的自动分割（不在缓冲里）也是字的分界。
+        automaticBreaks.forEach { boundaries += offsetAfterCodeKeys(text, it) }
+        if ('\'' in text || automaticBreaks.isNotEmpty()) text.forEachIndexed { i, c -> if (c == '\'') { boundaries += i; boundaries += i + 1 } }
+        else for (k in 2 until codeKeysBefore(text, text.length) step 2) boundaries += offsetAfterCodeKeys(text, k)
+    }
     if (position in boundaries) return position
     val before = boundaries.floor(position) ?: 0
     val after = boundaries.ceiling(position) ?: return position
@@ -164,5 +177,75 @@ internal fun snapT9DoublePinyinCaret(text: String, caret: Int, direction: Int = 
         direction < 0 -> before
         position - before < after - position -> before
         else -> after
+    }
+}
+
+
+/** Presentation only: verified engine syllables map back to the original editable keys. */
+internal class DoublePinyinEditPresentation private constructor(
+    val text: String,
+    private val caretMap: DoublePinyinCaretMap,
+) {
+    fun rawOffset(display: Int): Int = caretMap.rawOffset(display.coerceIn(0, text.length))
+    fun displayOffset(raw: Int): Int = caretMap.displayOffset(raw)
+
+    companion object {
+        fun build(raw: String, reading: String, schema: String, separator: Char = ' '): DoublePinyinEditPresentation {
+            val migala = com.kingzcheung.xime.settings.MigalaNineKey.isMigala(schema)
+            val scheme = com.kingzcheung.xime.settings.DoublePinyinSchemes.find(schema)
+            val entries = if (com.kingzcheung.xime.settings.MigalaNineKey.usesZero(schema))
+                com.kingzcheung.xime.settings.MigalaNineKey.tenByPinyin
+            else com.kingzcheung.xime.settings.MigalaNineKey.byPinyin
+            val shown = StringBuilder()
+            val points = mutableListOf(0 to 0)
+            var r = 0
+            fun manualSeparators() {
+                while (r < raw.length && raw[r] == '\'') {
+                    shown.append(raw[r++]); points += shown.length to r
+                }
+            }
+            fun boundary() {
+                if (shown.isNotEmpty() && shown.last() != '\'') {
+                    shown.append(separator); points += shown.length to r
+                }
+            }
+            manualSeparators()
+            val tokens = reading.lowercase().replace('ü', 'v').split(' ', '\'').filter(String::isNotEmpty)
+            for (token in tokens) {
+                if (r >= raw.length) break
+                val complete = if (migala) entries[token]?.let { entry ->
+                    listOf(entry.digits, entry.spelling).firstOrNull { raw.startsWith(it, r) }
+                } else scheme?.code(token)?.takeIf { raw.startsWith(it, r) }
+                val initialKey = if (migala) raw[r].takeIf { key ->
+                    token in com.kingzcheung.xime.settings.MigalaNineKey.initialHint(key).split(' ')
+                } else when {
+                    token in DoublePinyinScheme.SPECIAL_INITIALS -> scheme?.initials?.get(token)
+                    token.length == 1 && token[0] in "bpmfdtnlgkhjqxrzcsyw" ->
+                        scheme?.plainInitials?.get(token[0]) ?: token[0]
+                    else -> null
+                }
+                val partial = initialKey?.takeIf { it == raw[r] }?.toString()
+                val keys = complete ?: partial ?: token.takeIf { raw.startsWith(it, r) } ?: break
+                if (keys.any { it == '\'' }) break
+                if (r > 0 && raw[r - 1] != '\'') boundary()
+                val start = shown.length
+                shown.append(token)
+                if (complete != null && keys.length == 2) {
+                    val initialLength = DoublePinyinScheme.SPECIAL_INITIALS.firstOrNull { token.startsWith(it) }?.length ?: 1
+                    if (initialLength < token.length) points += (start + initialLength) to (r + 1)
+                } else if (complete == null && partial == null) {
+                    // A literal echo is still a physical key, not a guessed syllable.
+                    for (i in 1 until token.length) points += (start + i) to (r + i)
+                }
+                r += keys.length
+                points += shown.length to r
+                manualSeparators()
+            }
+            if (r < raw.length && shown.isNotEmpty() && shown.last() != '\'') boundary()
+            while (r < raw.length) {
+                shown.append(raw[r++]); points += shown.length to r
+            }
+            return DoublePinyinEditPresentation(shown.toString(), DoublePinyinCaretMap(points))
+        }
     }
 }

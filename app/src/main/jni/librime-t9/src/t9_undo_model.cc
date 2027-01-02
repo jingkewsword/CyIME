@@ -182,7 +182,7 @@ void T9UndoModel::ReplaceLastSelection(const SyllableOption& option) {
     }
 }
 
-bool T9UndoModel::ReplaceEditableSuffix(const std::string& pinyin) {
+bool T9UndoModel::ReplaceEditableSuffix(const std::string& pinyin, bool migala_digits, bool migala_zero) {
     // Validate the entire draft before changing either input or undo history.
     std::vector<SyllableOption> choices;
     std::string digits;
@@ -193,8 +193,10 @@ bool T9UndoModel::ReplaceEditableSuffix(const std::string& pinyin) {
         if (end == start) return false;
         std::string syllable = pinyin.substr(start, end - start);
         for (char c : syllable) {
-            if ((c < 'a' || c > 'z') && (c < '2' || c > '9')) return false;
-            digits.push_back(c >= '2' && c <= '9' ? c : T9PinyinMap::LetterToDigit(c));
+            const bool digit = (c >= '2' && c <= '9') ||
+                (migala_digits && (c == '1' || (migala_zero && c == '0')));
+            if (!digit && (c < 'a' || c > 'z')) return false;
+            digits.push_back(digit ? c : T9PinyinMap::LetterToDigit(c));
         }
         choices.emplace_back(syllable, static_cast<int>(syllable.size()));
         start = end + 1;
@@ -368,7 +370,7 @@ bool T9UndoModel::IsEditedPlainKeyChoice(const T9SegmentOp& op) const {
         op.segment_index >= static_cast<int>(segments_.size())) return false;
     const std::string& pinyin = segments_[op.segment_index].option.pinyin;
     if (pinyin.empty() || !std::all_of(pinyin.begin(), pinyin.end(),
-            [](char c) { return c >= '2' && c <= '9'; })) return false;
+            [](char c) { return c >= '0' && c <= '9'; })) return false;
     return std::any_of(ops_.begin(), ops_.end(),
         [](const T9SegmentOp& o) { return o.kind == T9SegmentOp::kEditBoundary; });
 }

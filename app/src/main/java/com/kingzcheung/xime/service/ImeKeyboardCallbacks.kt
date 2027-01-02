@@ -194,6 +194,7 @@ internal fun rememberImeKeyboardCallbacks(
             },
             onClearAssociation = {
                 service.predictionManager.invalidatePendingPredictions()
+                if (service.candidateState.value.englishInputId != 0L) service.keyRouter.resetEnglishInput()
                 // 清空英文联想候选，并结束英文输入态：pendingEnglish 清空后，
                 // 后续刷新不再触发联想异步回填（否则"清了又冒出来"，见
                 // ImeSessionController/updateUIWithResult 的在途回填校验）。
@@ -445,6 +446,10 @@ internal fun rememberImeKeyboardCallbacks(
                 handwritingOutput = { if (service.traditionalChineseOutput()) service.rimeEngine::toTraditional else null },
             ),
             t9 = T9Callbacks(
+                onMigalaSpaceTap = { consumeFinal ->
+                    com.kingzcheung.xime.stats.TouchStats.keyEmit("space")
+                    service.keyRouter.handleKeyPress("space", false, migalaSpace = consumeFinal)
+                },
                 t9LeftContext = {
                     if (service.candidateState.value.inputText.isNotEmpty() || service.t9PartialSegments.isNotEmpty() ||
                         service.isSecretEditor()) null

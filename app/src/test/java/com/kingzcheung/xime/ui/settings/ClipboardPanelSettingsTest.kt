@@ -10,6 +10,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.test.assertIsEnabled
+import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.click
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithTag
@@ -119,6 +121,27 @@ class ClipboardPanelSettingsTest {
         }
         rule.onNodeWithText("剪贴板同步").performScrollTo().performClick()
         assertEquals(1, syncOpened)
+    }
+
+    @Test fun exportDialogDefaultsToAllAndRejectsReversedCustomDates() {
+        rule.setContent { XimeTheme(darkTheme = false) { ClipboardPanelSettingsContent(onBack = {}, onNavigateToGroups = {}) } }
+        rule.onNodeWithText("导出剪贴板").performScrollTo().performClick()
+        rule.onNodeWithTag("clipboard-export-开始-date").assertDoesNotExist()
+        rule.onNodeWithTag("clipboard-export").assertIsEnabled()
+        rule.onNodeWithTag("clipboard-export-range:true").performClick()
+        rule.onNodeWithText("00:00").assertExists()
+        rule.onNodeWithText("23:59").assertExists()
+        rule.onNodeWithTag("clipboard-export-结束-date").performClick()
+        rule.runOnIdle {
+            val dialog = org.robolectric.shadows.ShadowDialog.getLatestDialog() as android.app.DatePickerDialog
+            val yesterday = java.time.LocalDate.now().minusDays(1)
+            dialog.updateDate(yesterday.year, yesterday.monthValue - 1, yesterday.dayOfMonth)
+            dialog.getButton(android.content.DialogInterface.BUTTON_POSITIVE).performClick()
+        }
+        rule.onNodeWithText("开始时间不能晚于结束时间").assertExists()
+        rule.onNodeWithTag("clipboard-export").assertIsNotEnabled()
+        rule.onNodeWithTag("clipboard-export-range:false").performClick()
+        rule.onNodeWithTag("clipboard-export").assertIsEnabled()
     }
 
     /** 点击滑条选档位时，onValueChange 与 onValueChangeFinished 同一帧触发，onCommit 必须收到新档位而非旧值。 */

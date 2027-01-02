@@ -43,7 +43,19 @@ object SettingsPreferences {
     fun glassLiquid(context: Context): Boolean =
         getPrefs(context).getBoolean(KEY_GLASS_LIQUID, false)
     fun setGlassLiquid(context: Context, enabled: Boolean) {
-        getPrefs(context).edit().putBoolean(KEY_GLASS_LIQUID, enabled).apply()
+        getPrefs(context).edit().putBoolean(KEY_GLASS_LIQUID, enabled).apply {
+            if (enabled) putBoolean(KEY_GLASS_CLEAR, false)
+        }.apply()
+    }
+
+    const val KEY_GLASS_CLEAR = "glass_clear"
+    fun glassClear(context: Context): Boolean =
+        getPrefs(context).getBoolean(KEY_GLASS_CLEAR, false) && !glassLiquid(context)
+
+    fun setGlassMaterialLayers(context: Context, clear: Boolean, liquid: Boolean) {
+        require(!clear || !liquid)
+        getPrefs(context).edit().putBoolean(KEY_GLASS_CLEAR, clear)
+            .putBoolean(KEY_GLASS_LIQUID, liquid).apply()
     }
     /**
      * 「液态玻璃强度」：standard（默认，就是加这一项之前的样子）／strong／strongest，
@@ -87,6 +99,14 @@ object SettingsPreferences {
         getPrefs(context).getBoolean(KEY_SYMBOL_RETURN_AFTER_PICK, false)
     fun setSymbolReturnAfterPickEnabled(context: Context, enabled: Boolean) {
         getPrefs(context).edit().putBoolean(KEY_SYMBOL_RETURN_AFTER_PICK, enabled).apply()
+    }
+
+    /** 开启后将最近使用放在符号面板首位；无历史记录时仍打开常用页。 */
+    const val KEY_SYMBOL_RECENT_FIRST = "symbol_recent_first"
+    fun isSymbolRecentFirstEnabled(context: Context): Boolean =
+        getPrefs(context).getBoolean(KEY_SYMBOL_RECENT_FIRST, false)
+    fun setSymbolRecentFirstEnabled(context: Context, enabled: Boolean) {
+        getPrefs(context).edit().putBoolean(KEY_SYMBOL_RECENT_FIRST, enabled).apply()
     }
 
     const val KEY_EMOJI_RETURN_AFTER_PICK = "emoji_return_after_pick"
@@ -760,6 +780,8 @@ object SettingsPreferences {
     private const val KEY_PAGE_SIZE = "page_size"
     private const val KEY_CANDIDATE_TEXT_SIZE = "candidate_text_size"
     const val KEY_EMPHASIZE_SELECTED_CANDIDATE = "emphasize_selected_candidate"
+    const val KEY_CANDIDATE_TEXT_HALO = "candidate_text_halo"
+    const val KEY_MERGE_EXPANDED_CANDIDATE_BAR = "merge_expanded_candidate_bar"
     const val KEY_WIDE_CANDIDATE_SPACING = "wide_candidate_spacing"
     const val INPUT_TEXT_INPUT_BOX = "input_box"
     const val INPUT_TEXT_CANDIDATE_BAR = "candidate_bar"
@@ -940,6 +962,20 @@ object SettingsPreferences {
      */
     fun isWideCandidateSpacing(context: Context): Boolean =
         getPrefs(context).getBoolean(KEY_WIDE_CANDIDATE_SPACING, false)
+
+    fun candidateTextHalo(context: Context): Boolean =
+        getPrefs(context).getBoolean(KEY_CANDIDATE_TEXT_HALO, true)
+
+    fun setCandidateTextHalo(context: Context, enabled: Boolean) {
+        getPrefs(context).edit().putBoolean(KEY_CANDIDATE_TEXT_HALO, enabled).apply()
+    }
+
+    fun mergeExpandedCandidateBar(context: Context): Boolean =
+        getPrefs(context).getBoolean(KEY_MERGE_EXPANDED_CANDIDATE_BAR, false)
+
+    fun setMergeExpandedCandidateBar(context: Context, enabled: Boolean) {
+        getPrefs(context).edit().putBoolean(KEY_MERGE_EXPANDED_CANDIDATE_BAR, enabled).apply()
+    }
 
     fun emphasizeSelectedCandidate(context: Context): Boolean =
         getPrefs(context).getBoolean(KEY_EMPHASIZE_SELECTED_CANDIDATE, true)

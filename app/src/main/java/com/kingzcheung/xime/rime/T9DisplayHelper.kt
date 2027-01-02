@@ -1,5 +1,7 @@
 package com.kingzcheung.xime.rime
 
+import com.kingzcheung.xime.settings.EngineProfile
+import com.kingzcheung.xime.settings.MigalaNineKey
 import com.kingzcheung.xime.settings.InputProfile
 import com.kingzcheung.xime.settings.InputScheme
 import com.kingzcheung.xime.settings.LayoutKind
@@ -10,7 +12,56 @@ import com.kingzcheung.xime.util.PreeditMergeHelper
 internal fun InputProfile.hasExactT9Letters(input: String, preedit: String): Boolean =
     layout.kind == LayoutKind.T9 && scheme == InputScheme.DOUBLE_PINYIN &&
         input.isNotEmpty() && input.all { it in 'a'..'z' || it in 'A'..'Z' } &&
-        preedit.none { it.code > 0x7f }
+        preedit.none { it.code > 0x7f } &&
+        !(MigalaNineKey.isMigala((engineProfile as? EngineProfile.Rime)?.schemaId) && isMigalaReading(input, preedit))
+
+/** 米旮旯的左栏选音用两字母内部码，不是用户拂出的英文字母。 */
+private fun isMigalaReading(input: String, reading: String): Boolean {
+    if (reading.isBlank()) return false
+    var offset = 0
+    for (syllable in reading.trim().split(' ', '\'')) {
+        if (syllable.isEmpty()) continue
+        val code = MigalaNineKey.byPinyin[syllable.lowercase().replace('ü', 'v')]?.spelling ?: return false
+        if (!input.startsWith(code, offset)) return false
+        offset += code.length
+    }
+    return offset == input.length
+}
+
+/** 优先沿用 t9_filter 的读音和已选汉字。引擎只回显原码时，按首选注音逐段核对；
+ * 同码可能有多个读音，不从键位表猜词，也不借用其他候选的读音。 */
+internal fun migalaPreedit(schema: String, input: String, preedit: String, comment: String): String {
+    if (input.isEmpty() || comment.isBlank() || comment.startsWith('~')) return preedit
+    fun keys(text: String) = text.filterNot { it == '\'' || it == ' ' }
+    if (preedit.isNotEmpty() && keys(preedit) != keys(input)) return preedit
+    val map = if (MigalaNineKey.usesZero(schema)) MigalaNineKey.tenByPinyin else MigalaNineKey.byPinyin
+    val syllables = comment.lowercase().split(' ', '\'').filter { it.isNotEmpty() }
+    var index = 0
+    val result = mutableListOf<String>()
+    for (segment in input.split(' ', '\'')) {
+        for (pair in segment.chunked(2)) {
+            val syllable = syllables.getOrNull(index)
+            if (syllable == null) {
+                if (index == 0) return preedit
+                result.add(pair)
+                continue
+            }
+            index++
+            val entry = map[syllable.replace('ü', 'v')] ?: return preedit
+            when {
+                pair == entry.digits || pair == entry.spelling -> result.add(syllable)
+                pair.length == 1 && entry.digits.startsWith(pair) -> {
+                    val onset = MigalaNineKey.initialHint(pair[0]).split(' ').firstOrNull {
+                        it.isNotEmpty() && syllable.startsWith(it)
+                    } ?: return preedit
+                    result.add(onset)
+                }
+                else -> return preedit
+            }
+        }
+    }
+    return if (index == syllables.size) result.joinToString(" ") else preedit
+}
 
 /**
  * 引擎把两种分隔都画成空格；左选拼音时又会在原始编码里补撇号。

@@ -43,6 +43,7 @@ import androidx.compose.ui.window.PopupPositionProvider
 import androidx.compose.ui.window.PopupProperties
 import com.kingzcheung.xime.rime.PinyinEditSession
 import com.kingzcheung.xime.rime.PinyinEditDisplay
+import com.kingzcheung.xime.rime.decodedPresentation
 
 /**
  * 点开拼音编辑时拼音原来在哪：底色块在键盘窗口里的位置（像素）、底色、字号（sp）。
@@ -159,12 +160,16 @@ internal fun PreeditEditorBar(
     val autoSeparator = if (apostropheSeparator && !com.kingzcheung.xime.rime.PinyinEditBuffer.keepsCase(session.schemaId)) '\'' else ' '
     val shown = remember(display.text, session.automaticBreaks, autoSeparator) {
         com.kingzcheung.xime.rime.PreeditEditorText(display.text, session.automaticBreaks, autoSeparator) }
+    val decoded = remember(session.text, session.editReading, session.schemaId, session.showDecodedReading, autoSeparator) {
+        session.decodedPresentation(autoSeparator)
+    }
     val stroke = remember(session.schemaId) { com.kingzcheung.xime.rime.PinyinEditBuffer.isStrokeCode(session.schemaId) }
     // 笔画编码：组字区显示成笔画时编辑条也显示笔画（一个字母换一个笔画，光标、点按位置不变）。
-    val code = (if (stroke) com.kingzcheung.xime.rime.strokeEditorText(shown.text,
+    val code = decoded?.text ?: (if (stroke) com.kingzcheung.xime.rime.strokeEditorText(shown.text,
         preedit.removePrefix(session.protectedText)) else shown.text).ifEmpty { " " }
-    val displayCaret = shown.displayOffset(display.displayOffset(session.caret))
-    LaunchedEffect(session.caret, code, layout) {
+    val displayCaret = decoded?.displayOffset(session.caret) ?: shown.displayOffset(display.displayOffset(session.caret))
+    fun rawCaret(offset: Int): Int = decoded?.rawOffset(offset) ?: display.rawOffset(shown.rawOffset(offset))
+    LaunchedEffect(session.caret, displayCaret, code, layout) {
         layout?.takeIf { it.layoutInput.text.text == code }?.getCursorRect(displayCaret.coerceIn(0, code.length))?.let {
             if (it.left < scroll.value) scroll.scrollTo(it.left.toInt().coerceAtLeast(0))
             else if (it.right > scroll.value + scroll.viewportSize)
@@ -239,17 +244,17 @@ internal fun PreeditEditorBar(
                                 }
                                 setText { onReplace(it.text); true }
                             }
-                            .pointerInput(code) {
+                            .pointerInput(code, session.text, session.schemaId) {
                                 // 点：靠近音节分界就落在分界上（11-23 用户反馈：分词间隔小，容易点错）；拖：照字走，细调用。
                                 val slop = PreeditTapSlop.toPx()
                                 detectTapGestures { point -> layout?.let {
-                                    currentCaret(display.rawOffset(shown.rawOffset(snapPreeditTap(it, point, slop) { c -> c == '\'' || c == ' ' })))
+                                    currentCaret(rawCaret(snapPreeditTap(it, point, slop) { c -> c == '\'' || c == ' ' }))
                                 } }
                             }
-                            .pointerInput(code) {
+                            .pointerInput(code, session.text, session.schemaId) {
                                 detectDragGestures { change, _ ->
                                     change.consume()
-                                    layout?.let { currentCaret(display.rawOffset(shown.rawOffset(it.getOffsetForPosition(change.position)))) }
+                                    layout?.let { currentCaret(rawCaret(it.getOffsetForPosition(change.position))) }
                                 }
                             }
                             .drawBehind {

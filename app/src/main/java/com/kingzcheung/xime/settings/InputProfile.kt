@@ -120,9 +120,13 @@ object InputProfiles {
     /** Display samples are backend metadata; unknown double-pinyin variants must not borrow Flypy codes. */
     fun schemePreview(profile: InputProfile): String = when (profile.scheme) {
         InputScheme.PINYIN -> "pin'yin"
-        InputScheme.DOUBLE_PINYIN -> DoublePinyinSchemes.find(
-            (profile.engineProfile as? EngineProfile.Rime)?.schemaId.orEmpty()
-        )?.preview() ?: "双拼编码"
+        InputScheme.DOUBLE_PINYIN -> when ((profile.engineProfile as? EngineProfile.Rime)?.schemaId) {
+            MigalaNineKey.ID -> MigalaNineKey.NAME
+            MigalaNineKey.TEN_ID -> MigalaNineKey.TEN_NAME
+            MigalaNineKey.SPACE_ID -> MigalaNineKey.SPACE_NAME
+            else -> DoublePinyinSchemes.find((profile.engineProfile as? EngineProfile.Rime)?.schemaId.orEmpty())
+                ?.preview() ?: "双拼编码"
+        }
         InputScheme.ROMAJI -> "romaji"
         InputScheme.KANA -> "かな"
         InputScheme.DIRECT -> "abc"

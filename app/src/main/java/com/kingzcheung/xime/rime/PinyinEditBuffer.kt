@@ -17,11 +17,17 @@ data class PinyinEditSession(
      * 不在 [text] 里：退格删不到它，不占一次删除（用户 12-06：空格表示自动分割，分词号表示手动分割，后者占用删除）。
      */
     val automaticBreaks: List<Int> = emptyList(),
+    /** Whole-code engine reading; caret movement does not replace it with a truncated echo. */
+    val editReading: String = "",
+    val showDecodedReading: Boolean = false,
 ) {
     private val active = java.util.concurrent.atomic.AtomicBoolean(true)
     internal fun invalidate() { active.set(false) }
     internal fun isActive(): Boolean = active.get()
 }
+
+internal fun PinyinEditSession.decodedPresentation(separator: Char = ' '): DoublePinyinEditPresentation? =
+    if (showDecodedReading) DoublePinyinEditPresentation.build(text, editReading, schemaId, separator) else null
 
 /** The host and engine can use different separators for the same syllable boundary. */
 internal fun PinyinEditSession.inlineOffset(code: String): Int? {
@@ -29,6 +35,10 @@ internal fun PinyinEditSession.inlineOffset(code: String): Int? {
     val suffix = hostCode(code.drop(protectedText.length).replace(' ', '\'').replace('\u00A0', '\''))
     if (suffix == text) return protectedText.length + caret
     if (sameKeySequence(suffix, text)) return protectedText.length + mapCodeOffset(text, suffix, caret)
+    if (com.kingzcheung.xime.settings.MigalaNineKey.isMigala(schemaId)) {
+        val display = DoublePinyinEditPresentation.build(text, suffix, schemaId)
+        if (display.text.replace(' ', '\'') == suffix) return protectedText.length + display.displayOffset(caret)
+    }
     return doublePinyinCaretMap(suffix)?.let { protectedText.length + it.displayOffset(caret) }
 }
 
@@ -38,6 +48,10 @@ internal fun PinyinEditSession.editOffset(code: String, offset: Int): Int? {
     val local = (offset - protectedText.length).coerceIn(0, suffix.length)
     if (suffix == text) return local
     if (sameKeySequence(suffix, text)) return mapCodeOffset(suffix, text, local)
+    if (com.kingzcheung.xime.settings.MigalaNineKey.isMigala(schemaId)) {
+        val display = DoublePinyinEditPresentation.build(text, suffix, schemaId)
+        if (display.text.replace(' ', '\'') == suffix) return display.rawOffset(local)
+    }
     return doublePinyinCaretMap(suffix)?.rawOffset(local)
 }
 
@@ -48,6 +62,7 @@ private fun PinyinEditSession.sameKeySequence(a: String, b: String): Boolean {
     if (la == lb) return true
     if (la.length != lb.length) return false
     if (isT9) {
+        if (com.kingzcheung.xime.settings.MigalaNineKey.isMigala(schemaId)) return false
         return la.indices.all { i -> t9KeyOf(la[i].lowercaseChar()) == t9KeyOf(lb[i].lowercaseChar()) }
     }
     val profile = com.kingzcheung.xime.settings.InputProfiles.describe(schemaId)
@@ -89,11 +104,22 @@ internal fun mapCodeOffset(from: String, to: String, offset: Int): Int {
 }
 
 internal object PinyinEditBuffer {
+    fun migalaSpaceIsFinalAtCaret(session: PinyinEditSession): Boolean =
+        session.isT9 && session.schemaId == com.kingzcheung.xime.settings.MigalaNineKey.SPACE_ID &&
+            migalaPendingInitialKey(
+                session.text.take(session.caret.coerceIn(0, session.text.length)).substringAfterLast('\'')
+                    .filterNot(Char::isWhitespace).takeLastWhile { it in '0'..'9' }
+            ) != null
+
+    fun isT9Digit(c: Char, schemaId: String?): Boolean = c in '2'..'9' ||
+        (c == '1' && com.kingzcheung.xime.settings.MigalaNineKey.isMigala(schemaId)) ||
+        (c == '0' && com.kingzcheung.xime.settings.MigalaNineKey.usesZero(schemaId))
+
     fun supports(schema: String): Boolean =
         com.kingzcheung.xime.settings.InputProfiles.describe(schema).capabilities.editableCode
 
-    fun normalizedT9(text: String): String = text.lowercase().replace('ü', 'v')
-        .replace(' ', '\'').filter { it in 'a'..'z' || it in '2'..'9' || it == '\'' }
+    fun normalizedT9(text: String, schemaId: String? = null): String = text.lowercase().replace('ü', 'v')
+        .replace(' ', '\'').filter { it in 'a'..'z' || isT9Digit(it, schemaId) || it == '\'' }
 
     fun normalized(text: String): String = text.lowercase().replace('ü', 'v')
         .replace(' ', '\'').filter { it in 'a'..'z' || it == '\'' }
@@ -232,9 +258,22 @@ internal fun offsetAfterPreeditLetters(text: String, letters: Int): Int {
     return text.length
 }
 
+/** Migala selected readings use private two-letter codes, not the phone-letter digit groups. */
+internal fun migalaPhysicalEditKeys(text: String, schema: String): String {
+    val entries = if (com.kingzcheung.xime.settings.MigalaNineKey.usesZero(schema))
+        com.kingzcheung.xime.settings.MigalaNineKey.tenEntries
+    else if (com.kingzcheung.xime.settings.MigalaNineKey.isMigala(schema))
+        com.kingzcheung.xime.settings.MigalaNineKey.entries
+    else return text
+    val digitsBySpelling = entries.associate { it.spelling to it.digits }
+    return text.split('\'').joinToString("'") { segment ->
+        segment.chunked(2).joinToString("") { code -> digitsBySpelling[code] ?: code }
+    }
+}
+
 /** 自动音节空格仅用于显示，手动分词在编辑缓冲里和按键一样占一位。 */
-internal fun editT9Keys(text: String, caret: Int, key: String): Pair<String, Int> {
-    val keys = text.filterNot { it == ' ' }.map(::t9KeyOf).joinToString("")
+internal fun editT9Keys(text: String, caret: Int, key: String, preservePhysicalKeys: Boolean = false): Pair<String, Int> {
+    val keys = text.filterNot { it == ' ' }.let { if (preservePhysicalKeys) it else it.map(::t9KeyOf).joinToString("") }
     val before = text.take(caret).count { it != ' ' }
     return if (key == "delete") {
         if (before == 0) keys to 0 else keys.removeRange(before - 1, before) to before - 1

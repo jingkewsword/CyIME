@@ -91,6 +91,10 @@ fun SpaceKeyButton(
     verticalLabel: Boolean = false,
     /** 测试标记名；默认沿用 "space-key"，双空格布局可传入独立标记区分左右。 */
     testTagName: String = "space-key",
+    /** 仅点按（包括按键顺序提前结算）；长按连发始终走 onClick。 */
+    onShortTap: (() -> Unit)? = null,
+    /** 空格兼作拼写 0 时的有效声韵提示，独立于布局名称与淡出动画。 */
+    zeroSpellingHint: String? = null,
 ) {
     val settings = LocalKeyboardInputPreferences.current
     val actions = LocalKeyboardInputActions.current
@@ -119,6 +123,7 @@ fun SpaceKeyButton(
     // 这个空格自己在根里的范围：开始按住说话时才交给锁（别的布局里也有空格，平时不去改共用的那一份）。
     var spaceBounds by remember { mutableStateOf(androidx.compose.ui.geometry.Rect.Zero) }
     val currentClick by rememberUpdatedState(onClick)
+    val currentTap by rememberUpdatedState(onShortTap ?: onClick)
     val currentPress by rememberUpdatedState(onPress)
     val currentRelease by rememberUpdatedState(keyReleaseOrShared(onRelease, onPress != null))
     val currentSwipeUp by rememberUpdatedState(onSwipeUp)
@@ -305,7 +310,7 @@ fun SpaceKeyButton(
                             timer.cancel()
                             com.kingzcheung.xime.stats.TouchStats.count(com.kingzcheung.xime.stats.TouchStatsData.Count.EARLY_SPACE)
                             gapLightTrigger.tap()
-                            currentClick()
+                            currentTap()
                         }
                     }
                     try {
@@ -403,7 +408,7 @@ fun SpaceKeyButton(
                                     swipeUp()
                                 } else if (!held && !movedBeforeHold && !guarded) {
                                     gapLightTrigger.tap()
-                                    currentClick()
+                                    currentTap()
                                 }
                                 break
                             }
@@ -484,6 +489,7 @@ fun SpaceKeyButton(
         val flashSize = minOf(keyLabelSizeSp(displayName, 12f,
             maxWidth.value, maxHeight.value, density.fontScale, settings.keyTextScale),
             maxHeight.value / (density.fontScale * 1.4f)).coerceAtLeast(1f)
+        val spellingHint = zeroSpellingHint?.takeIf { settings.doublePinyinKeyHints && it.isNotBlank() }
         if (showVoiceHold) {
             val hintSize = (maxHeight.value * 0.32f / density.fontScale).coerceIn(9f, 16f)
             val color = cancelColors?.foreground ?: textColor
@@ -524,6 +530,38 @@ fun SpaceKeyButton(
             }
         } else if (cursorActive && (!settings.spaceCursorOverlay || voiceLock == null)) {
             SpaceCursorHint(textColor, maxWidth.value, maxHeight.value, density.fontScale, !settings.hideFunctionKeyHints)
+        } else if (spellingHint != null && !cursorActive) {
+            // Layout identity and the changing spelling hint occupy separate rows.
+            val hintLabel = if (cornerLabel == "0") spellingHint else "0 · $spellingHint"
+            val identityHeight = maxHeight * 0.42f
+            val identityWidth = maxWidth.value * if (cornerLabel == null) 0.94f else 0.72f
+            val identitySize = minOf(keyLabelSizeSp(displayName, 10f, identityWidth, maxHeight.value,
+                density.fontScale, settings.keyTextScale), identityHeight.value / (1.25f * density.fontScale))
+                .coerceAtLeast(1f)
+            val hintSize = minOf(keyLabelSizeSp(hintLabel, 14f, maxWidth.value * 0.94f, maxHeight.value,
+                density.fontScale, settings.keyTextScale), maxHeight.value * 0.5f / density.fontScale)
+                .coerceAtLeast(1f)
+            val showPermanentName = SpaceLanguageFlash.alwaysShowsName(settings.spaceNameFade) &&
+                SpaceLanguageFlash.isLanguageName(displayName) && identitySize >= 8f
+            Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
+                Box(Modifier.height(identityHeight).fillMaxWidth(), contentAlignment = Alignment.Center) {
+                    if (!showPermanentName) {
+                        Icon(Icons.Default.SpaceBar, contentDescription = "空格", tint = textColor,
+                            modifier = Modifier.size(minOf(iconSize.dp, identityHeight))
+                                .graphicsLayer { alpha = 1f - flashAlpha.value })
+                    }
+                    if (showPermanentName || flashVisible) {
+                        Text(displayName, color = textColor, fontSize = identitySize.sp,
+                            lineHeight = (identitySize * 1.2f).sp, maxLines = 1, softWrap = false,
+                            fontFamily = AppFonts.keyFontFamilyFor(themeLook),
+                            modifier = (if (showPermanentName) Modifier else Modifier.testTag("space-language-flash"))
+                                .graphicsLayer { alpha = if (showPermanentName) 1f else flashAlpha.value })
+                    }
+                }
+                Text(hintLabel, color = textColor, fontSize = hintSize.sp, lineHeight = (hintSize * 1.2f).sp,
+                    maxLines = 1, softWrap = false, fontFamily = AppFonts.keyFontFamilyFor(themeLook),
+                    modifier = Modifier.testTag("space-zero-spelling-hint"))
+            }
         } else if (verticalLabel && SpaceLanguageFlash.alwaysShowsName(settings.spaceNameFade) &&
             SpaceLanguageFlash.isLanguageName(displayName)) {
             val stacked = verticalSpaceText(displayName, schemaName == "英文")

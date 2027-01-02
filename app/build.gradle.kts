@@ -10,6 +10,14 @@ plugins {
     alias(libs.plugins.ksp)
 }
 
+val jkswordUpdateOnly = providers.gradleProperty("jkswordUpdateOnly").orNull == "true"
+val bundleModels = providers.gradleProperty("bundleModels").orNull == "true"
+if (jkswordUpdateOnly && bundleModels) {
+    require(providers.gradleProperty("bundledModelIds").orNull == "ochwpro") {
+        "An incremental JKIME update may bundle only ochwpro (set -PbundledModelIds=ochwpro)."
+    }
+}
+
 apply(from = "build-logic/tasks-native.gradle.kts")
 apply(from = "build-logic/tasks-source-patches.gradle.kts")
 apply(from = "build-logic/tasks-speech.gradle.kts")
@@ -220,11 +228,13 @@ android {
         // 离线构建类型：initWith(release)，由 src/offline 的 manifest 叠加层移除 INTERNET 权限。
         // 产物（assembleOffline）供高敏感环境使用：系统层面禁止一切联网，模型/词库下载、
         // 扩展商店、检查更新、在线语音、样本贡献、剪贴板同步在该构建中均不可用，
-        // 需配合完整版离线模型内置包。现有 assembleDebug/assembleRelease 任务不受影响。
+        // 默认构建完整离线包；键盘更新包可不内置模型。正常 debug/release 不受影响。
         create("offline") {
             initWith(getByName("release"))
             // :plugin-core 等 library 模块只有 debug/release，offline 变体回落到 release。
             matchingFallbacks += listOf("release")
+            if (providers.gradleProperty("jkswordUnsigned").orNull == "true") signingConfig = null
+            versionNameSuffix = "-cyime-jk.7.2"
         }
     }
     compileOptions {
@@ -277,9 +287,16 @@ android {
     // 九键长句重排已停用（t9_pinyin.schema.yaml），两种包都不再带这个模型；源文件只留给电脑回放对照。
     // Keep vocabulary and licenses; both editions offer the large grammar separately.
     androidResources.ignoreAssetsPatterns.add("t9_sentence.onnx")
+    // Same-signed update for an already initialized offline install. Do not ship or
+    // overwrite the user's installed candidate model when only the application changes.
+    if (jkswordUpdateOnly) {
+        // Compress DEX for the tiny sideload update; Android can still optimize it on install.
+        packaging.dex.useLegacyPackaging = true
+        androidResources.ignoreAssetsPatterns.addAll(listOf("t9_ngram.lm", "t9_rerank.onnx", "t9_rerank.vocab"))
+    }
     // 拍照识别模型（约 21 MB）：轻量版用到时再下载（模型目录 ocr-ppocr-v5，国内魔搭、海外 GitHub）；
     // 带模型的完整版、老人包、朋友包照旧内置，不联网也能识别。
-    if (providers.gradleProperty("bundleModels").orNull != "true")
+    if (!bundleModels || jkswordUpdateOnly)
         androidResources.ignoreAssetsPatterns.add("<dir>ppocr-v5")
     // 内置的拍照识别模型不压缩存放（只多约 3 MB 下载）：识别时直接映射安装包，手机上不再解出第二份（OcrModelFiles）。
     // 语音（SenseVoice）和九键词组模型不这样做：不压缩会让完整版下载各多约 76 MB（2026-11-02 决定保持压缩、解压一份）。
@@ -287,13 +304,13 @@ android {
     // 为省 7–27 MB 改这些地方不值得。
     androidResources.noCompress.addAll(listOf("ch_PP-OCRv5_det_mobile.onnx", "ch_PP-OCRv5_rec_mobile.onnx"))
     // 拍照识别引擎 OpenCV（arm64 约 9 MB）同理：轻量版用到时和模型一起下载（模型目录 ocr-engine，ocr/OcrEngine.kt），
-    // 带模型的安装包照旧内置。它要的 libc++_shared.so 留在包里。离线包（assembleOffline）也必须带 bundleModels。
-    if (providers.gradleProperty("bundleModels").orNull != "true")
+    // 带模型的安装包照旧内置。它要的 libc++_shared.so 留在包里。完整离线包内置，键盘更新包可省略。
+    if (!bundleModels || jkswordUpdateOnly)
         packaging.jniLibs.excludes.add("**/libopencv_java4.so")
     // 手写大模板（1.16）：生僻字模板（约 4.4 MB）跟汉字手写模型一起下载（模型目录 handwriting-rare），
     // 日语假名、日文汉字模板（约 5.6 MB）装「日语」插件时下载（japanese-handwriting），见 handwriting/HandwritingAssets.kt。
     // japanese_kanji.json（贡献页的常用度表）和 latin_default_strokes.json 留在包里。带模型的安装包照旧内置。
-    if (providers.gradleProperty("bundleModels").orNull != "true")
+    if (!bundleModels || jkswordUpdateOnly)
         listOf(
             "hanzi_rare_och.bin", "hanzi_rare_och.json",
             "kana_default_strokes.json", "kana_default_och.bin", "kana_default_och.json",
@@ -301,7 +318,7 @@ android {
         ).forEach { androidResources.ignoreAssetsPatterns.add(it) }
     // 日语词库（assets/azookey，约 18 MB）和转换引擎 libCyAzooKey.so（约 6 MB）：轻量版不带，装「日语」插件时下载
     // （settings/JapanesePack.kt）；带模型的安装包（完整版、朋友包、离线包）照旧内置。日语方案 rime_japanese 很小，留在包里。
-    if (providers.gradleProperty("bundleModels").orNull != "true") {
+    if (!bundleModels || jkswordUpdateOnly) {
         androidResources.ignoreAssetsPatterns.add("<dir>azookey")
         packaging.jniLibs.excludes.add("**/libCyAzooKey.so")
     }
@@ -343,18 +360,31 @@ android {
 }
 
 android.applicationVariants.all {
-    val appName = "CyIME"
+    val appName = if (buildType.name == "offline") "JKIME" else "CyIME"
     outputs.all {
         val abi = filters.find { it.filterType.toString() == "ABI" }?.identifier ?: "universal"
-        val buildLabel = if (buildType.name == "debug") "-debug" else ""
-        val edition = if (providers.gradleProperty("bundleModels").orNull == "true") "-full" else ""
+        val buildLabel = when (buildType.name) {
+            "debug" -> "-debug"
+            "offline" -> "-offline"
+            else -> ""
+        }
+        val edition = when {
+            jkswordUpdateOnly -> "-update"
+            bundleModels -> "-full"
+            else -> ""
+        }
         (this as BaseVariantOutputImpl).outputFileName = "$appName-$versionName$edition$buildLabel-$abi.apk"
     }
 }
 
-// Nightly 构建通过 androidComponents API 覆盖 versionCode/versionName
+// Offline has its own update sequence; nightly overrides other variants only.
 androidComponents {
     onVariants { variant ->
+        if (variant.buildType == "offline") {
+            variant.applicationId.set("com.jingkewsword.jkime.offline")
+            variant.outputs.forEach { it.versionCode.set(20261671) }
+            return@onVariants
+        }
         val vc = project.findProperty("versionCode")?.toString()?.toIntOrNull()
         val vn = project.findProperty("versionName")?.toString()
         if (vc != null && vn != null) {

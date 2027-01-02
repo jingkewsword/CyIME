@@ -154,6 +154,16 @@ private fun LayoutDisplayPage(
                     HorizontalDivider(Modifier.padding(horizontal = 16.dp))
                     SettingsItem(Icons.TwoTone.EmojiSymbols, KEY_EDITOR_TITLE, "每个键的符号和滑动动作（26 键、九键）、角标输入与反转方向、侧栏和数字行",
                         onClick = { openKeyEditor(context) }, showArrow = true)
+                    HorizontalDivider(Modifier.padding(horizontal = 16.dp))
+                    var symbolRecentFirst by remember {
+                        mutableStateOf(SettingsPreferences.isSymbolRecentFirstEnabled(context))
+                    }
+                    SettingsToggleItem(Icons.TwoTone.EmojiSymbols, "符号面板优先最近使用",
+                        "打开符号面板时先显示最近使用；暂无记录时显示常用，关闭后恢复常用优先",
+                        checked = symbolRecentFirst, onCheckedChange = {
+                            symbolRecentFirst = it
+                            SettingsPreferences.setSymbolRecentFirstEnabled(context, it)
+                        })
                 })
             }
             // 标点怎么上屏、回车和表情页按完以后怎样，是打字时的行为，不和布局放一组（12-20 排查设置排布）。
@@ -700,6 +710,20 @@ private fun LayoutDisplayPage(
                     CandidateWeightSetting()
                     HorizontalDivider(Modifier.padding(start = 16.dp), thickness = 0.5.dp,
                         color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
+                    var candidateTextHalo by remember {
+                        mutableStateOf(SettingsPreferences.candidateTextHalo(context))
+                    }
+                    CandidateSwitchRow(
+                        "候选文字光晕", "在玻璃和液态玻璃模式下为候选文字增加柔光托底；清透玻璃始终不绘制此光晕。",
+                        candidateTextHalo,
+                        onCheckedChange = {
+                            candidateTextHalo = it
+                            SettingsPreferences.setCandidateTextHalo(context, it)
+                        },
+                        tag = "candidate-text-halo-setting",
+                    )
+                    HorizontalDivider(Modifier.padding(start = 16.dp), thickness = 0.5.dp,
+                        color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
 
                     var wideCandidateSpacing by remember {
                         mutableStateOf(SettingsPreferences.isWideCandidateSpacing(context))
@@ -730,6 +754,20 @@ private fun LayoutDisplayPage(
                         Switch(checked = wideCandidateSpacing, onCheckedChange = null)
                     }
                     CandidateSpacingLegend(wideCandidateSpacing)
+                    HorizontalDivider(Modifier.padding(start = 16.dp), thickness = 0.5.dp,
+                        color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
+                    var mergeExpandedCandidateBar by remember {
+                        mutableStateOf(SettingsPreferences.mergeExpandedCandidateBar(context))
+                    }
+                    CandidateSwitchRow(
+                        "展开时合并候选栏", "展开时中文组字候选与普通联想均从第一项开始排列，顶部保留拼音和按钮。",
+                        mergeExpandedCandidateBar,
+                        onCheckedChange = {
+                            mergeExpandedCandidateBar = it
+                            SettingsPreferences.setMergeExpandedCandidateBar(context, it)
+                        },
+                        tag = "merge-expanded-candidate-bar-setting",
+                    )
                     HorizontalDivider(
                         modifier = Modifier.padding(start = 16.dp),
                         thickness = 0.5.dp,
@@ -1146,7 +1184,7 @@ internal fun KeyboardAppearanceSettings() {
                                 fontWeight = FontWeight.Medium
                             )
                             Text(
-                                text = "用双拼时，按键上显示声母和韵母",
+                                text = "按键上显示声母和韵母；米旮旯三会随输入阶段切换提示",
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )

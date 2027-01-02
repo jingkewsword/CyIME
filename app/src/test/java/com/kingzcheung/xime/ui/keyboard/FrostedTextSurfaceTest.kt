@@ -11,6 +11,20 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class FrostedTextSurfaceTest {
+    @Test fun candidateBackingFollowsGlassModeWithoutChangingControlsOrSavedChoice() {
+        val original = FrostedTextSurface(Color.White, Color.Blue, androidx.compose.ui.graphics.Shadow(),
+            Color.Gray, GlassTextHalo(Color.Black, 0.4f))
+        val ordinary = KeyboardInputPreferences(frostedGlass = FrostedGlassConfig(enabled = true),
+            clearGlass = false, candidateTextHalo = true)
+        val off = original.copy(halo = null, shadow = null)
+        assertEquals(original, original.forCandidates(ordinary))
+        assertEquals(off, original.forCandidates(ordinary.copy(candidateTextHalo = false)))
+        val clear = ordinary.copy(clearGlass = true)
+        assertEquals(off, original.forCandidates(clear))
+        assertEquals(original, original.forCandidates(clear.copy(clearGlass = false)))
+        assertEquals(off, original.forCandidates(clear.copy(candidateTextHalo = false).copy(clearGlass = false)))
+    }
+
     @Test fun readableThemeTextStaysOpaqueAndKeepsItsColorInBothModes() {
         listOf(PureBlackTheme.create(), SoftBlueTheme.create(), SoftLavenderTheme.create()).forEach { theme ->
             listOf(false, true).forEach { dark ->

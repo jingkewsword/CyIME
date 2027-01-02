@@ -43,6 +43,24 @@ class BackupManagerTest {
             }
         }, bytes)
 
+    @Test
+    fun `speech selections accept only supported settings and string values`() {
+        val manager = com.kingzcheung.xime.speech.AsrModelManager(org.mockito.Mockito.mock(android.content.Context::class.java))
+        val json = org.json.JSONObject().apply {
+            fun add(key: String, value: String) { put(key, org.json.JSONObject().put("t", "s").put("v", value)) }
+            add("choice_dictation_zh", "paraformer:sensevoice")
+            add("choice_dictation_en", "zipformer-ja-int8:")
+            add("choice_file", "off")
+            add("choice_caption", "invalid")
+            add("selected_model_zh", com.kingzcheung.xime.speech.SpeechModelCatalog.SENSEVOICE)
+            add("selected_model_en", com.kingzcheung.xime.speech.SpeechModelCatalog.ZIPFORMER_JA_INT8)
+            add("api_key", "not-a-model-selection")
+            put("choice_dictation_ja", org.json.JSONObject().put("t", "i").put("v", 1))
+        }
+        val kept = org.json.JSONObject(BackupManager.asrModelBackupJson(json.toString(), manager))
+        assertEquals(setOf("choice_dictation_zh", "choice_file", "selected_model_zh"), kept.keys().asSequence().toSet())
+    }
+
     // ---- rime 条目（包根，兼容旧格式） ----
 
     @Test

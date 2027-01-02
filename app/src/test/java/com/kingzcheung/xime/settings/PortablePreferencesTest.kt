@@ -36,6 +36,18 @@ class PortablePreferencesTest {
         assertFalse(json.getJSONObject("shared").has("ChinesePunctuation"))
     }
 
+    @Test fun candidateTextHaloDefaultsOnAndSurvivesPortableBackup() = runBlocking {
+        val prefs = SettingsPreferences.getPrefsPublic(context)
+        prefs.edit().remove(SettingsPreferences.KEY_CANDIDATE_TEXT_HALO).commit()
+        assertTrue(SettingsPreferences.candidateTextHalo(context))
+        SettingsPreferences.setCandidateTextHalo(context, false)
+        val text = PortableBackupIO.build(context, false).bytes.decodeToString()
+        assertFalse(JSONObject(text).getJSONObject("shared").getBoolean("CandidateTextHalo"))
+        SettingsPreferences.setCandidateTextHalo(context, true)
+        PortableBackupIO.merge(context, PortableBackup.decode(text))
+        assertFalse(SettingsPreferences.candidateTextHalo(context))
+    }
+
     @Test fun sparseMobileAndDesktopPreferencesOnlyChangeSelectedFields() = runBlocking {
         val prefs = SettingsPreferences.getPrefsPublic(context)
         prefs.edit().putBoolean("mixed_input", true).putString("current_schema", "keep")

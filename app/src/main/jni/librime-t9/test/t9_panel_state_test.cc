@@ -73,6 +73,7 @@ TEST(T9PanelStateTest, LeftColumnNotLocked_UsesUnassigned) {
     GetLeftPanelState(ctx, data);
 
     EXPECT_EQ("482", data.panel_digits);
+    EXPECT_EQ("482", data.pending_digits);
     EXPECT_FALSE(data.left_locked);
 }
 
@@ -95,6 +96,7 @@ TEST(T9PanelStateTest, LeftColumnLocked_UnassignedEmpty_FallsBackToSepDigits) {
 
     // unassigned 为空 → 回退到 separator_consumed_digits
     EXPECT_EQ("482", data.panel_digits);
+    EXPECT_TRUE(data.pending_digits.empty());
     EXPECT_TRUE(data.left_locked);
 }
 

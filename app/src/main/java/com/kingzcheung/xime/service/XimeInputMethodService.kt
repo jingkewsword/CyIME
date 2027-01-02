@@ -3722,6 +3722,7 @@ class XimeInputMethodService : InputMethodService(), LifecycleOwner, SavedStateR
                                     val current = candidateState.value
                                     if ((hardwareEnglish || !predictionManager.hasPendingPrediction) &&
                                         state.inputSessionId == uiState.value.inputSessionId &&
+                                        cand.englishInputId == current.englishInputId &&
                                         cand.pendingEnglishText == current.pendingEnglishText &&
                                         cand.associationCandidates == current.associationCandidates) {
                                         keyboardCallbacks?.onAssociationSelect?.invoke(index)
@@ -5864,7 +5865,7 @@ class XimeInputMethodService : InputMethodService(), LifecycleOwner, SavedStateR
         }
         endGlidePreview()
         super.onStartInput(attribute, restarting)
-        keyRouter.selectedEnglishCompletion.clear()
+        keyRouter.resetEnglishInput()
         digitSeparatorGuess.reset()
         if (!restarting) stylusFieldInk?.onStartInput()
         // 没有输入框的界面（看图、桌面，TYPE_NULL）不算换了地方，回来接着打的多半还是原来那个聊天。
@@ -6385,9 +6386,10 @@ class XimeInputMethodService : InputMethodService(), LifecycleOwner, SavedStateR
             )
         }
         digitSeparatorGuess.selectionChanged(newSelStart, newSelEnd)
+        val lateEnglishAck = keyRouter.onEnglishSelection(newSelStart, newSelEnd)
         // 先对上回执，下面再问光标前文字时才知道记住的那份还算不算数。
         (currentInputConnection as? TrackedInputConnection)?.let {
-            it.memory.selectionReported(newSelStart, newSelEnd, candidatesStart, candidatesEnd)
+            if (!lateEnglishAck) it.memory.selectionReported(newSelStart, newSelEnd, candidatesStart, candidatesEnd)
             it.keepsNoText.selectionReported(newSelStart, newSelEnd)
             it.removed.selected(newSelStart != newSelEnd, newSelStart)
         }
@@ -6452,7 +6454,7 @@ class XimeInputMethodService : InputMethodService(), LifecycleOwner, SavedStateR
             clipboardManager.dismissVerificationCode()
         }
         val current = candidateState.value
-        if (!current.isComposing && current.inputText.isEmpty() &&
+        if (!lateEnglishAck && !current.isComposing && current.inputText.isEmpty() &&
             (predictionManager.hasPendingPrediction || current.associationCandidates.isNotEmpty())) {
             val before = runCatching { currentInputConnection?.getTextBeforeCursor(maxOf(25, current.pendingEnglishText.length), 0)?.toString() }.getOrNull()
             // 光标前明明有字却读回空串：宿主读不了光标前文字，不当作文字变了（否则刚出的联想马上被清掉）。
@@ -6461,9 +6463,10 @@ class XimeInputMethodService : InputMethodService(), LifecycleOwner, SavedStateR
                 !before.endsWith(current.pendingEnglishText) else !predictionManager.matchesCommittedContext(
                     before, if (oldSelStart == oldSelEnd && !current.isDeletionRecovery) oldSelStart else -1, newSelStart)
             if (newSelStart != newSelEnd || contextChanged || (current.isDeletionRecovery && (before == null || unreadable))) {
+                if (current.englishInputId != 0L) keyRouter.resetEnglishInput()
                 predictionManager.invalidatePendingPredictions()
                 before?.let(predictionManager::replaceCommittedText)
-                candidateState.value = current.copy(associationCandidates = emptyList(), pendingEnglishText = "", deletionRecovery = emptyList())
+                candidateState.value = candidateState.value.copy(associationCandidates = emptyList(), pendingEnglishText = "", deletionRecovery = emptyList())
                 if (current.isDeletionRecovery) maybeCollapseCandidatePage()
                 keyRouter.resetHardwareCandidateSelection()
             }
@@ -6866,7 +6869,7 @@ class XimeInputMethodService : InputMethodService(), LifecycleOwner, SavedStateR
         captureInlineHandoff()
         clipboardBarObserver.stop()
         keyRouter.finishHangulComposition(finishSpan = true)
-        keyRouter.selectedEnglishCompletion.clear()
+        keyRouter.resetEnglishInput()
         gameShowExplicit = false
         pendingEditorPreparation = null
         suspendCompositionForScreenOff()

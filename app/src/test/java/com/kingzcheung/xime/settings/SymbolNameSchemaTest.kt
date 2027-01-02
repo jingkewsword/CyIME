@@ -38,6 +38,19 @@ class SymbolNameSchemaTest {
         }
     }
 
+    @Test fun allMigalaVariantsCarryTheSymbolFilter() {
+        val schemas = listOf(
+            DoublePinyinScheme.ZIRANMA.migalaT9Schema(),
+            DoublePinyinScheme.ZIRANMA.migalaT9Schema(tenKey = true),
+            DoublePinyinScheme.ZIRANMA.migalaT9Schema(spaceZero = true),
+        )
+        schemas.forEach { text ->
+            assertTrue(text.contains("    - simplifier@cyime_symbols\n"))
+            assertTrue(text.contains("\ncyime_symbols:\n  option_name: cyime_symbol_names\n" +
+                "  opencc_config: cyime_symbols.json\n  inherit_comment: false\n"))
+        }
+    }
+
     @Test fun tableKeepsTheWordFirstAndHasNoDuplicateNames() {
         val rows = table.readLines(Charsets.UTF_8).filter { it.isNotEmpty() }
         val names = rows.map { it.substringBefore('\t') }
@@ -57,6 +70,18 @@ class SymbolNameSchemaTest {
         }
         assertEquals(listOf("+"), byName["加号"])
         assertEquals(listOf("="), byName["等号"])
+        mapOf("左" to "←", "右" to "→", "上" to "↑", "下" to "↓", "左右" to "↔", "上下" to "↕",
+            "等于" to "=", "不等于" to "≠", "约等于" to "≈", "大于" to ">", "小于" to "<",
+            "大于等于" to "≥", "小于等于" to "≤", "列表" to "•",
+            "左上" to "↖", "右上" to "↗", "左下" to "↙", "右下" to "↘", "双向" to "↔", "回退" to "↩",
+            "循环" to "↻", "待办" to "☐", "勾选" to "☑", "完成" to "✓", "未通过" to "✗", "重点" to "★",
+            "平行" to "∥", "垂直" to "⊥", "正比" to "∝", "积分" to "∫", "趋于" to "→", "近似" to "≈"
+        ).forEach { (name, symbol) ->
+            assertEquals(name, listOf(symbol), byName[name])
+        }
+        for (name in listOf("推出", "等价", "因此", "所以", "因为", "属于", "不属于")) {
+            assertTrue(name, name !in byName)
+        }
         assertEquals(listOf("？", "?"), byName["问号"])
         assertEquals(listOf("（）", "()"), byName["括号"])
         assertEquals(listOf("%"), byName["百分号"])

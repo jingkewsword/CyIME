@@ -3,17 +3,22 @@ package com.kingzcheung.xime.service
 import android.view.inputmethod.InputConnection
 
 /** Typed letters are already in the editor. Only corrections such as im → I'm need a replacement. */
-internal fun InputConnection.commitEnglishCompletion(prefix: String, completion: String): Boolean {
+internal fun InputConnection.commitEnglishCompletion(prefix: String, completion: String): Boolean =
+    commitEnglishCompletion(prefix, completion, null)
+
+internal fun InputConnection.commitEnglishCompletion(prefix: String, completion: String, expectedEnd: Int?): Boolean {
     if (prefix.isEmpty() || completion.isEmpty()) return false
-    if (!completion.startsWith(prefix)) return commitVerifiedCandidate(prefix, completion)
+    if (!completion.startsWith(prefix)) return commitVerifiedCandidate(prefix, completion, expectedEnd = expectedEnd)
     val host = (this as? TrackedInputConnection)?.base ?: this
     return try {
         val window = host.readSurroundingWindow(prefix.length, 0, 0)
         val before = if (window != null) {
             val end = window.selectionEnd
+            if (expectedEnd != null && (window.startOffset < 0 || window.startOffset + end != expectedEnd)) return false
             if (window.selectionStart != end || end !in prefix.length..window.text.length) return false
             window.text.subSequence(end - prefix.length, end)
         } else {
+            if (expectedEnd != null && SelectedEnglishCompletion.caret(host) != expectedEnd) return false
             if (!host.getSelectedText(0).isNullOrEmpty()) return false
             host.getTextBeforeCursor(prefix.length, 0)
         }
